@@ -41,11 +41,8 @@ import androidx.compose.ui.unit.dp
 import com.example.data.AppItem
 import com.example.ui.Formatters
 import com.example.ui.theme.CyberCyan
-import com.example.ui.theme.ObsidianSurface
+import com.example.ui.theme.NovaTheme
 import com.example.ui.theme.SolarAmber
-import com.example.ui.theme.TextPrimary
-import com.example.ui.theme.TextSecondary
-import com.example.ui.theme.VoidBlack
 
 @OptIn(ExperimentalMaterial3Api::class)
 @Composable
@@ -58,13 +55,14 @@ fun AppActionSheet(
     onOpenInfo: (AppItem) -> Unit,
 ) {
     if (app == null) return
+    val tokens = NovaTheme.tokens
     val sheetState = rememberModalBottomSheetState(skipPartiallyExpanded = true)
 
     ModalBottomSheet(
         onDismissRequest = onDismiss,
         sheetState = sheetState,
-        containerColor = ObsidianSurface,
-        contentColor = TextPrimary,
+        containerColor = tokens.sheetContainer,
+        contentColor = tokens.textPrimary,
         shape = RoundedCornerShape(topStart = 32.dp, topEnd = 32.dp),
     ) {
         Column(
@@ -99,7 +97,7 @@ fun AppActionSheet(
                     Text(
                         text = app.label,
                         style = MaterialTheme.typography.headlineSmall.copy(fontWeight = FontWeight.Bold),
-                        color = TextPrimary,
+                        color = tokens.textPrimary,
                         maxLines = 1,
                         overflow = TextOverflow.Ellipsis,
                     )
@@ -111,7 +109,7 @@ fun AppActionSheet(
                     Text(
                         text = app.packageName,
                         style = MaterialTheme.typography.labelSmall,
-                        color = TextSecondary,
+                        color = tokens.textSecondary,
                         maxLines = 1,
                         overflow = TextOverflow.Ellipsis,
                     )
@@ -152,7 +150,7 @@ fun AppActionSheet(
                 onClick = { onLaunch(app) },
                 colors = ButtonDefaults.buttonColors(
                     containerColor = app.accentColor,
-                    contentColor = VoidBlack,
+                    contentColor = tokens.buttonOnAccent,
                 ),
                 shape = RoundedCornerShape(18.dp),
                 modifier = Modifier
@@ -182,7 +180,7 @@ fun AppActionSheet(
                     Icon(
                         Icons.Rounded.PushPin,
                         contentDescription = null,
-                        tint = if (app.isDocked) CyberCyan else TextSecondary,
+                        tint = if (app.isDocked) CyberCyan else tokens.textSecondary,
                         modifier = Modifier.size(18.dp),
                     )
                     Spacer(modifier = Modifier.width(6.dp))
@@ -203,7 +201,7 @@ fun AppActionSheet(
                     Icon(
                         if (app.isFavorite) Icons.Rounded.Star else Icons.Rounded.StarOutline,
                         contentDescription = null,
-                        tint = if (app.isFavorite) SolarAmber else TextSecondary,
+                        tint = if (app.isFavorite) SolarAmber else tokens.textSecondary,
                         modifier = Modifier.size(18.dp),
                     )
                     Spacer(modifier = Modifier.width(6.dp))
@@ -235,19 +233,20 @@ private fun MetaStatChip(
     value: String,
     modifier: Modifier = Modifier,
 ) {
+    val tokens = NovaTheme.tokens
     Column(
         modifier = modifier
             .clip(RoundedCornerShape(16.dp))
-            .background(Color.White.copy(alpha = 0.06f))
-            .border(1.dp, Color.White.copy(alpha = 0.08f), RoundedCornerShape(16.dp))
+            .background(tokens.subTileBg)
+            .border(1.dp, tokens.subTileBorder, RoundedCornerShape(16.dp))
             .padding(horizontal = 12.dp, vertical = 10.dp),
     ) {
-        Text(text = label, style = MaterialTheme.typography.labelSmall, color = TextSecondary)
+        Text(text = label, style = MaterialTheme.typography.labelSmall, color = tokens.textSecondary)
         Spacer(modifier = Modifier.height(2.dp))
         Text(
             text = value,
             style = MaterialTheme.typography.labelLarge.copy(fontWeight = FontWeight.Bold),
-            color = TextPrimary,
+            color = tokens.textPrimary,
             maxLines = 1,
             overflow = TextOverflow.Ellipsis,
         )

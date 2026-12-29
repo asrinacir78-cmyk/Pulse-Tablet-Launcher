@@ -59,10 +59,8 @@ import androidx.compose.ui.unit.sp
 import com.example.data.UsageAppEntry
 import com.example.ui.Formatters
 import com.example.ui.theme.ElectricIris
+import com.example.ui.theme.NovaTheme
 import com.example.ui.theme.SpaceGroteskFontFamily
-import com.example.ui.theme.TextPrimary
-import com.example.ui.theme.TextSecondary
-import com.example.ui.theme.TextTertiary
 import kotlin.math.cos
 import kotlin.math.sin
 
@@ -74,6 +72,7 @@ fun HeroClockWidget(
     secondaryAccent: Color,
     modifier: Modifier = Modifier,
 ) {
+    val tokens = NovaTheme.tokens
     val (hour, min, sec) = remember(nowMillis / 1000L, is24Hour) {
         Formatters.formatClock(nowMillis, is24Hour)
     }
@@ -108,7 +107,7 @@ fun HeroClockWidget(
                 val pad = strokeW * 1.2f
                 val arcSize = Size(size.width - pad * 2, size.height - pad * 2)
                 drawArc(
-                    color = Color.White.copy(alpha = 0.12f),
+                    color = accentColor.copy(alpha = 0.16f),
                     startAngle = 0f,
                     sweepAngle = 360f,
                     useCenter = false,
@@ -162,7 +161,7 @@ fun HeroClockWidget(
                 )
             }
             Row(verticalAlignment = Alignment.CenterVertically) {
-                AnimatedClockDigits(value = hour, color = TextPrimary)
+                AnimatedClockDigits(value = hour, color = tokens.textPrimary)
                 Text(
                     text = ":",
                     fontFamily = SpaceGroteskFontFamily,
@@ -171,12 +170,12 @@ fun HeroClockWidget(
                     color = accentColor.copy(alpha = if (secValue % 2 == 0) 0.95f else 0.35f),
                     modifier = Modifier.padding(horizontal = 2.dp),
                 )
-                AnimatedClockDigits(value = min, color = TextPrimary)
+                AnimatedClockDigits(value = min, color = tokens.textPrimary)
             }
             Text(
                 text = dateStr,
                 style = MaterialTheme.typography.bodyMedium,
-                color = TextSecondary,
+                color = tokens.textSecondary,
                 maxLines = 1,
                 overflow = TextOverflow.Ellipsis,
             )
@@ -226,6 +225,7 @@ fun LiquidArcGauge(
     isCharging: Boolean = false,
     modifier: Modifier = Modifier,
 ) {
+    val tokens = NovaTheme.tokens
     val animatedProgress by animateFloatAsState(
         targetValue = progress.coerceIn(0f, 1f),
         animationSpec = tween(durationMillis = 360, easing = FastOutSlowInEasing),
@@ -327,7 +327,7 @@ fun LiquidArcGauge(
                 }
 
                 drawArc(
-                    color = Color.White.copy(alpha = 0.1f),
+                    color = accentColor.copy(alpha = 0.15f),
                     startAngle = 135f,
                     sweepAngle = 270f,
                     useCenter = false,
@@ -401,7 +401,7 @@ fun LiquidArcGauge(
                         fontFamily = SpaceGroteskFontFamily,
                         fontWeight = FontWeight.Bold,
                     ),
-                    color = TextPrimary,
+                    color = tokens.textPrimary,
                 )
                 Text(
                     text = if (isCharging) "⚡ $label" else label,
@@ -414,7 +414,7 @@ fun LiquidArcGauge(
         Text(
             text = subText,
             style = MaterialTheme.typography.labelSmall,
-            color = TextSecondary,
+            color = tokens.textSecondary,
             maxLines = 1,
             overflow = TextOverflow.Ellipsis,
         )
@@ -451,7 +451,7 @@ fun OscilloscopeChart(
         for (i in 0..gridLines) {
             val y = (h / gridLines) * i
             drawLine(
-                color = Color.White.copy(alpha = 0.06f),
+                color = accentColor.copy(alpha = 0.14f),
                 start = Offset(0f, y),
                 end = Offset(w, y),
                 strokeWidth = 1.dp.toPx(),
@@ -517,6 +517,7 @@ fun OrbitalUsageRing(
     modifier: Modifier = Modifier,
 ) {
     if (entries.isEmpty()) return
+    val tokens = NovaTheme.tokens
     val top = remember(entries) { entries.take(6) }
     var selectedIdx by remember { mutableIntStateOf(0) }
     val active = top.getOrElse(selectedIdx) { top.first() }
@@ -567,7 +568,7 @@ fun OrbitalUsageRing(
                 Text(
                     text = active.label,
                     style = MaterialTheme.typography.labelSmall,
-                    color = TextSecondary,
+                    color = tokens.textSecondary,
                     maxLines = 1,
                     overflow = TextOverflow.Ellipsis,
                 )
@@ -603,7 +604,7 @@ fun OrbitalUsageRing(
                         style = MaterialTheme.typography.bodySmall.copy(
                             fontWeight = if (isSelected) FontWeight.SemiBold else FontWeight.Normal,
                         ),
-                        color = if (isSelected) TextPrimary else TextSecondary,
+                        color = if (isSelected) tokens.textPrimary else tokens.textSecondary,
                         maxLines = 1,
                         overflow = TextOverflow.Ellipsis,
                         modifier = Modifier.weight(1f),
@@ -611,7 +612,7 @@ fun OrbitalUsageRing(
                     Text(
                         text = "${(entry.shareFraction * 100).toInt()}%",
                         style = MaterialTheme.typography.labelSmall,
-                        color = if (isSelected) entry.accentColor else TextTertiary,
+                        color = if (isSelected) entry.accentColor else tokens.textTertiary,
                     )
                 }
             }

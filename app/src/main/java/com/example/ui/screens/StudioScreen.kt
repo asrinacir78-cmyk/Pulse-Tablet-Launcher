@@ -1,5 +1,7 @@
 package com.example.ui.screens
 
+import androidx.compose.foundation.Canvas
+import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
@@ -35,19 +37,21 @@ import androidx.compose.material3.Switch
 import androidx.compose.material3.SwitchDefaults
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
+import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.Path
+import androidx.compose.ui.graphics.drawscope.Stroke
 import androidx.compose.ui.layout.ContentScale
-import androidx.compose.ui.platform.LocalInspectionMode
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
-import coil.compose.AsyncImage
 import com.example.data.MotionProfile
 import com.example.data.WallpaperTheme
 import com.example.ui.LauncherUiState
@@ -55,9 +59,7 @@ import com.example.ui.components.GlassCard
 import com.example.ui.components.StaggeredEntrance
 import com.example.ui.theme.AuroraEmerald
 import com.example.ui.theme.ElectricIris
-import com.example.ui.theme.TextPrimary
-import com.example.ui.theme.TextSecondary
-import com.example.ui.theme.VoidBlack
+import com.example.ui.theme.NovaTheme
 
 @Composable
 fun StudioScreen(
@@ -76,6 +78,7 @@ fun StudioScreen(
     onSetGridOffset: (Int) -> Unit,
     modifier: Modifier = Modifier,
 ) {
+    val tokens = NovaTheme.tokens
     val prefs = state.preferences
     val accent = prefs.wallpaper.primaryGlow
     val bounce = prefs.motionProfile.bounceFactor
@@ -103,17 +106,21 @@ fun StudioScreen(
                             Text(
                                 text = "Görünüm ve Hareket Stüdyosu",
                                 style = MaterialTheme.typography.headlineMedium,
-                                color = TextPrimary,
+                                color = tokens.headerTitle,
                             )
                             Text(
                                 text = "Varsayılan başlatıcı, duvar kağıtları ve animasyon motoru",
                                 style = MaterialTheme.typography.labelSmall,
-                                color = TextSecondary,
+                                color = tokens.headerSubtitle,
                             )
                         }
                         OutlinedButton(
                             onClick = onRefreshApps,
                             shape = RoundedCornerShape(14.dp),
+                            colors = ButtonDefaults.outlinedButtonColors(
+                                containerColor = tokens.outlinedBtnBg,
+                                contentColor = accent,
+                            ),
                             modifier = Modifier
                                 .height(48.dp)
                                 .testTag("studio_refresh_apps_button"),
@@ -156,12 +163,12 @@ fun StudioScreen(
                                         Text(
                                             text = if (state.isDefaultLauncher) "Varsayılan Başlatıcı Aktif" else "Varsayılan Başlatıcı Değil",
                                             style = MaterialTheme.typography.titleMedium,
-                                            color = TextPrimary,
+                                            color = tokens.textPrimary,
                                         )
                                         Text(
                                             text = "Ana ekran tuşuna basınca NovaDesk açılsın.",
                                             style = MaterialTheme.typography.bodySmall,
-                                            color = TextSecondary,
+                                            color = tokens.textSecondary,
                                         )
                                     }
                                 }
@@ -171,7 +178,7 @@ fun StudioScreen(
                                         onClick = onRequestDefaultLauncher,
                                         colors = ButtonDefaults.buttonColors(
                                             containerColor = if (state.isDefaultLauncher) AuroraEmerald else accent,
-                                            contentColor = VoidBlack,
+                                            contentColor = tokens.buttonOnAccent,
                                         ),
                                         shape = RoundedCornerShape(14.dp),
                                         modifier = Modifier
@@ -187,6 +194,10 @@ fun StudioScreen(
                                     OutlinedButton(
                                         onClick = onOpenHomeSettings,
                                         shape = RoundedCornerShape(14.dp),
+                                        colors = ButtonDefaults.outlinedButtonColors(
+                                            containerColor = tokens.outlinedBtnBg,
+                                            contentColor = accent,
+                                        ),
                                         modifier = Modifier
                                             .height(48.dp)
                                             .testTag("studio_home_settings_button"),
@@ -225,12 +236,12 @@ fun StudioScreen(
                                         Text(
                                             text = if (state.hasUsageAccess) "Kullanım Erişimi Aktif" else "Kullanım Erişimi Gerekli",
                                             style = MaterialTheme.typography.titleMedium,
-                                            color = TextPrimary,
+                                            color = tokens.textPrimary,
                                         )
                                         Text(
                                             text = "Detaylı günlük uygulama süreleri ve dağılım halkası.",
                                             style = MaterialTheme.typography.bodySmall,
-                                            color = TextSecondary,
+                                            color = tokens.textSecondary,
                                         )
                                     }
                                 }
@@ -239,7 +250,7 @@ fun StudioScreen(
                                     onClick = onOpenUsageAccess,
                                     colors = ButtonDefaults.buttonColors(
                                         containerColor = if (state.hasUsageAccess) AuroraEmerald else ElectricIris,
-                                        contentColor = if (state.hasUsageAccess) VoidBlack else Color.White,
+                                        contentColor = tokens.buttonOnAccent,
                                     ),
                                     shape = RoundedCornerShape(14.dp),
                                     modifier = Modifier
@@ -270,95 +281,107 @@ fun StudioScreen(
                 }
             }
 
-            // Wallpaper Theme Picker
+            // 4-Theme Picker (3 Dark Cosmic + Separate Frutiger Aero Theme)
             item {
                 StaggeredEntrance(index = 2, bounceFactor = bounce) {
                     GlassCard(modifier = Modifier.fillMaxWidth()) {
                         Column(modifier = Modifier.padding(20.dp)) {
                             Text(
-                                text = "Canlı Duvar Kağıdı Teması",
+                                text = "Tema & Duvar Kağıdı",
                                 style = MaterialTheme.typography.titleMedium,
-                                color = TextPrimary,
+                                color = tokens.textPrimary,
+                            )
+                            Text(
+                                text = "Karanlık kozmik temalar veya ayrı Frutiger Aero cam teması",
+                                style = MaterialTheme.typography.labelSmall,
+                                color = tokens.textSecondary,
                             )
                             Spacer(modifier = Modifier.height(14.dp))
-                            Row(
-                                modifier = Modifier.fillMaxWidth(),
-                                horizontalArrangement = Arrangement.spacedBy(12.dp),
-                            ) {
-                                WallpaperTheme.entries.forEach { theme ->
-                                    val selected = prefs.wallpaper == theme
-                                    val previewPainter = if (LocalInspectionMode.current) {
-                                        painterResource(theme.drawableRes)
-                                    } else {
-                                        null
-                                    }
-                                    Column(
-                                        modifier = Modifier
-                                            .weight(1f)
-                                            .clip(RoundedCornerShape(18.dp))
-                                            .border(
-                                                width = if (selected) 2.dp else 1.dp,
-                                                color = if (selected) theme.primaryGlow else Color.White.copy(alpha = 0.14f),
-                                                shape = RoundedCornerShape(18.dp),
-                                            )
-                                            .background(Color(0x550A1124))
-                                            .clickable { onSelectWallpaper(theme) }
-                                            .padding(6.dp)
-                                            .testTag("wallpaper_choice_${theme.id}"),
+                            Column(verticalArrangement = Arrangement.spacedBy(12.dp)) {
+                                WallpaperTheme.entries.chunked(2).forEach { rowThemes ->
+                                    Row(
+                                        modifier = Modifier.fillMaxWidth(),
+                                        horizontalArrangement = Arrangement.spacedBy(12.dp),
                                     ) {
-                                        Box(
-                                            modifier = Modifier
-                                                .fillMaxWidth()
-                                                .aspectRatio(16f / 10f)
-                                                .clip(RoundedCornerShape(12.dp)),
-                                        ) {
-                                            AsyncImage(
-                                                model = theme.drawableRes,
-                                                contentDescription = theme.title,
-                                                placeholder = previewPainter,
-                                                error = previewPainter,
-                                                contentScale = ContentScale.Crop,
-                                                modifier = Modifier.fillMaxSize(),
-                                            )
-                                            if (selected) {
+                                        rowThemes.forEach { theme ->
+                                            val selected = prefs.wallpaper == theme
+                                            Column(
+                                                modifier = Modifier
+                                                    .weight(1f)
+                                                    .clip(RoundedCornerShape(18.dp))
+                                                    .border(
+                                                        width = if (selected) 2.dp else 1.2.dp,
+                                                        color = if (selected) theme.primaryGlow else tokens.subTileBorder,
+                                                        shape = RoundedCornerShape(18.dp),
+                                                    )
+                                                    .background(tokens.subTileBg)
+                                                    .clickable { onSelectWallpaper(theme) }
+                                                    .padding(6.dp)
+                                                    .testTag("wallpaper_choice_${theme.id}"),
+                                            ) {
                                                 Box(
                                                     modifier = Modifier
-                                                        .fillMaxSize()
-                                                        .background(
-                                                            Brush.verticalGradient(
-                                                                listOf(Color.Transparent, theme.primaryGlow.copy(alpha = 0.35f)),
-                                                            ),
-                                                        ),
-                                                    contentAlignment = Alignment.TopEnd,
+                                                        .fillMaxWidth()
+                                                        .aspectRatio(16f / 9f)
+                                                        .clip(RoundedCornerShape(12.dp)),
                                                 ) {
-                                                    Icon(
-                                                        Icons.Rounded.CheckCircle,
-                                                        contentDescription = null,
-                                                        tint = theme.primaryGlow,
-                                                        modifier = Modifier
-                                                            .padding(6.dp)
-                                                            .size(20.dp),
-                                                    )
+                                                    if (theme.isAero) {
+                                                        AeroThemePreview(
+                                                            theme = theme,
+                                                            modifier = Modifier.fillMaxSize(),
+                                                        )
+                                                    } else {
+                                                        Image(
+                                                            painter = painterResource(theme.drawableRes),
+                                                            contentDescription = theme.title,
+                                                            contentScale = ContentScale.Crop,
+                                                            modifier = Modifier.fillMaxSize(),
+                                                        )
+                                                    }
+                                                    if (selected) {
+                                                        Box(
+                                                            modifier = Modifier
+                                                                .fillMaxSize()
+                                                                .background(
+                                                                    Brush.verticalGradient(
+                                                                        listOf(Color.Transparent, theme.primaryGlow.copy(alpha = 0.25f)),
+                                                                    ),
+                                                                ),
+                                                            contentAlignment = Alignment.TopEnd,
+                                                        ) {
+                                                            Icon(
+                                                                Icons.Rounded.CheckCircle,
+                                                                contentDescription = null,
+                                                                tint = if (theme.isAero) Color.White else theme.primaryGlow,
+                                                                modifier = Modifier
+                                                                    .padding(6.dp)
+                                                                    .size(20.dp),
+                                                            )
+                                                        }
+                                                    }
                                                 }
+                                                Spacer(modifier = Modifier.height(6.dp))
+                                                Text(
+                                                    text = theme.title,
+                                                    style = MaterialTheme.typography.bodySmall.copy(fontWeight = FontWeight.SemiBold),
+                                                    color = if (selected) theme.primaryGlow else tokens.textPrimary,
+                                                    maxLines = 1,
+                                                    overflow = TextOverflow.Ellipsis,
+                                                    modifier = Modifier.padding(horizontal = 4.dp),
+                                                )
+                                                Text(
+                                                    text = theme.subtitle,
+                                                    style = MaterialTheme.typography.labelSmall,
+                                                    color = tokens.textSecondary,
+                                                    maxLines = 1,
+                                                    overflow = TextOverflow.Ellipsis,
+                                                    modifier = Modifier.padding(horizontal = 4.dp, vertical = 2.dp),
+                                                )
                                             }
                                         }
-                                        Spacer(modifier = Modifier.height(6.dp))
-                                        Text(
-                                            text = theme.title,
-                                            style = MaterialTheme.typography.bodySmall.copy(fontWeight = FontWeight.SemiBold),
-                                            color = if (selected) theme.primaryGlow else TextPrimary,
-                                            maxLines = 1,
-                                            overflow = TextOverflow.Ellipsis,
-                                            modifier = Modifier.padding(horizontal = 4.dp),
-                                        )
-                                        Text(
-                                            text = theme.subtitle,
-                                            style = MaterialTheme.typography.labelSmall,
-                                            color = TextSecondary,
-                                            maxLines = 1,
-                                            overflow = TextOverflow.Ellipsis,
-                                            modifier = Modifier.padding(horizontal = 4.dp, vertical = 2.dp),
-                                        )
+                                        if (rowThemes.size < 2) {
+                                            Spacer(modifier = Modifier.weight(1f))
+                                        }
                                     }
                                 }
                             }
@@ -378,7 +401,7 @@ fun StudioScreen(
                                 Text(
                                     text = "Animasyon Motoru Profili",
                                     style = MaterialTheme.typography.titleMedium,
-                                    color = TextPrimary,
+                                    color = tokens.textPrimary,
                                 )
                             }
                             Spacer(modifier = Modifier.height(12.dp))
@@ -392,10 +415,10 @@ fun StudioScreen(
                                         modifier = Modifier
                                             .weight(1f)
                                             .clip(RoundedCornerShape(16.dp))
-                                            .background(if (selected) accent.copy(alpha = 0.2f) else Color.White.copy(alpha = 0.045f))
+                                            .background(if (selected) accent.copy(alpha = 0.18f) else tokens.subTileBg)
                                             .border(
                                                 width = if (selected) 1.5.dp else 1.dp,
-                                                color = if (selected) accent else Color.White.copy(alpha = 0.1f),
+                                                color = if (selected) accent else tokens.subTileBorder,
                                                 shape = RoundedCornerShape(16.dp),
                                             )
                                             .clickable { onSelectMotion(profile) }
@@ -405,13 +428,13 @@ fun StudioScreen(
                                         Text(
                                             text = profile.label,
                                             style = MaterialTheme.typography.titleSmall.copy(fontWeight = FontWeight.Bold),
-                                            color = if (selected) accent else TextPrimary,
+                                            color = if (selected) accent else tokens.textPrimary,
                                         )
                                         Spacer(modifier = Modifier.height(4.dp))
                                         Text(
                                             text = profile.desc,
                                             style = MaterialTheme.typography.labelSmall,
-                                            color = TextSecondary,
+                                            color = tokens.textSecondary,
                                         )
                                     }
                                 }
@@ -419,11 +442,10 @@ fun StudioScreen(
 
                             Spacer(modifier = Modifier.height(18.dp))
 
-                            // Grid density pills
                             Text(
                                 text = "Uygulama Izgara Yoğunluğu",
                                 style = MaterialTheme.typography.titleSmall,
-                                color = TextPrimary,
+                                color = tokens.textPrimary,
                             )
                             Spacer(modifier = Modifier.height(8.dp))
                             Row(
@@ -437,8 +459,8 @@ fun StudioScreen(
                                             .weight(1f)
                                             .height(48.dp)
                                             .clip(RoundedCornerShape(14.dp))
-                                            .background(if (selected) accent.copy(alpha = 0.22f) else Color.White.copy(alpha = 0.05f))
-                                            .border(1.dp, if (selected) accent else Color.White.copy(alpha = 0.1f), RoundedCornerShape(14.dp))
+                                            .background(if (selected) accent.copy(alpha = 0.20f) else tokens.subTileBg)
+                                            .border(1.dp, if (selected) accent else tokens.subTileBorder, RoundedCornerShape(14.dp))
                                             .clickable { onSetGridOffset(offset) }
                                             .testTag("grid_density_$offset"),
                                         contentAlignment = Alignment.Center,
@@ -446,7 +468,7 @@ fun StudioScreen(
                                         Text(
                                             text = title,
                                             style = MaterialTheme.typography.labelLarge,
-                                            color = if (selected) accent else TextSecondary,
+                                            color = if (selected) accent else tokens.textSecondary,
                                         )
                                     }
                                 }
@@ -473,8 +495,8 @@ fun StudioScreen(
                                 onCheckedChange = onToggle24Hour,
                             )
                             ToggleRow(
-                                title = "Yıldız & Aurora Parçacıkları",
-                                subtitle = "Canlı GPU parçacık alanını ve parıltıları göster",
+                                title = if (prefs.wallpaper.isAero) "Sabun Köpüğü & Işık Parçacıkları" else "Yıldız & Aurora Parçacıkları",
+                                subtitle = if (prefs.wallpaper.isAero) "Yüzen parlak baloncukları ve güneş hüzmelerini göster" else "Canlı GPU parçacık alanını ve parıltıları göster",
                                 checked = prefs.showParticles,
                                 accent = accent,
                                 testTag = "toggle_particles",
@@ -490,7 +512,7 @@ fun StudioScreen(
                             )
                             ToggleRow(
                                 title = "Sinematik Boot HUD Açılışı",
-                                subtitle = "NovaDesk açılışında tarama çizgili enerji halkası göster",
+                                subtitle = if (prefs.wallpaper.isAero) "Açılışta parlak Aero su halkası ve tarama çizgisi göster" else "Açılışta tarama çizgili enerji halkası göster",
                                 checked = prefs.bootHudEnabled,
                                 accent = accent,
                                 testTag = "toggle_boot_hud",
@@ -500,6 +522,10 @@ fun StudioScreen(
                             OutlinedButton(
                                 onClick = onReplayBootHud,
                                 shape = RoundedCornerShape(14.dp),
+                                colors = ButtonDefaults.outlinedButtonColors(
+                                    containerColor = tokens.outlinedBtnBg,
+                                    contentColor = accent,
+                                ),
                                 modifier = Modifier
                                     .fillMaxWidth()
                                     .height(48.dp)
@@ -526,6 +552,7 @@ private fun ToggleRow(
     testTag: String,
     onCheckedChange: (Boolean) -> Unit,
 ) {
+    val tokens = NovaTheme.tokens
     Row(
         modifier = Modifier
             .fillMaxWidth()
@@ -535,18 +562,83 @@ private fun ToggleRow(
         verticalAlignment = Alignment.CenterVertically,
     ) {
         Column(modifier = Modifier.weight(1f)) {
-            Text(text = title, style = MaterialTheme.typography.titleSmall, color = TextPrimary)
-            Text(text = subtitle, style = MaterialTheme.typography.bodySmall, color = TextSecondary)
+            Text(text = title, style = MaterialTheme.typography.titleSmall, color = tokens.textPrimary)
+            Text(text = subtitle, style = MaterialTheme.typography.bodySmall, color = tokens.textSecondary)
         }
         Spacer(modifier = Modifier.width(12.dp))
         Switch(
             checked = checked,
             onCheckedChange = onCheckedChange,
             colors = SwitchDefaults.colors(
-                checkedThumbColor = VoidBlack,
+                checkedThumbColor = tokens.buttonOnAccent,
                 checkedTrackColor = accent,
+                uncheckedThumbColor = Color.White,
+                uncheckedTrackColor = tokens.switchUncheckedTrack,
+                uncheckedBorderColor = tokens.switchUncheckedBorder,
             ),
             modifier = Modifier.testTag(testTag),
+        )
+    }
+}
+
+@Composable
+private fun AeroThemePreview(
+    theme: WallpaperTheme,
+    modifier: Modifier = Modifier,
+) {
+    val skyBrush = remember(theme) {
+        Brush.verticalGradient(listOf(theme.skyTop, theme.skyMid, theme.skyBottom))
+    }
+    val backHillPath = remember { Path() }
+    val frontHillPath = remember { Path() }
+
+    Canvas(modifier = modifier) {
+        val w = size.width
+        val h = size.height
+
+        drawRect(brush = skyBrush)
+
+        drawCircle(
+            color = Color.White.copy(alpha = 0.52f),
+            radius = h * 0.24f,
+            center = Offset(w * 0.78f, h * 0.24f),
+        )
+
+        backHillPath.reset()
+        backHillPath.moveTo(0f, h * 0.72f)
+        backHillPath.quadraticTo(w * 0.35f, h * 0.48f, w * 0.78f, h * 0.68f)
+        backHillPath.quadraticTo(w * 0.92f, h * 0.74f, w, h * 0.64f)
+        backHillPath.lineTo(w, h)
+        backHillPath.lineTo(0f, h)
+        backHillPath.close()
+        drawPath(backHillPath, color = theme.hillBack)
+
+        frontHillPath.reset()
+        frontHillPath.moveTo(0f, h * 0.80f)
+        frontHillPath.quadraticTo(w * 0.45f, h * 0.62f, w, h * 0.82f)
+        frontHillPath.lineTo(w, h)
+        frontHillPath.lineTo(0f, h)
+        frontHillPath.close()
+        drawPath(frontHillPath, color = theme.hillFront)
+
+        drawCircle(
+            color = Color.White.copy(alpha = 0.28f),
+            radius = h * 0.11f,
+            center = Offset(w * 0.26f, h * 0.38f),
+        )
+        drawCircle(
+            color = Color.White.copy(alpha = 0.78f),
+            radius = h * 0.11f,
+            center = Offset(w * 0.26f, h * 0.38f),
+            style = Stroke(width = 1.5f),
+        )
+
+        drawRect(
+            brush = Brush.verticalGradient(
+                listOf(Color.White.copy(alpha = 0.42f), Color.Transparent),
+                startY = 0f,
+                endY = h * 0.42f,
+            ),
         )
     }
 }

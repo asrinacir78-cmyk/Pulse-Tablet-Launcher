@@ -43,8 +43,8 @@ import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
 import com.example.data.AppItem
 import com.example.ui.theme.CyberCyan
+import com.example.ui.theme.NovaTheme
 import com.example.ui.theme.SolarAmber
-import com.example.ui.theme.TextPrimary
 
 @OptIn(ExperimentalFoundationApi::class)
 @Composable
@@ -57,6 +57,7 @@ fun AppIconTile(
     showBadges: Boolean = true,
     modifier: Modifier = Modifier,
 ) {
+    val tokens = NovaTheme.tokens
     val haptic = LocalHapticFeedback.current
     val interaction = remember { MutableInteractionSource() }
     val pressed by interaction.collectIsPressedAsState()
@@ -98,8 +99,8 @@ fun AppIconTile(
                         .size(iconSize)
                         .clip(RoundedCornerShape(18.dp))
                         .border(
-                            width = 1.dp,
-                            color = app.accentColor.copy(alpha = if (pressed) 0.72f else 0.24f),
+                            width = 1.5.dp,
+                            color = if (pressed) app.accentColor else tokens.iconRim,
                             shape = RoundedCornerShape(18.dp),
                         ),
                 )
@@ -108,8 +109,8 @@ fun AppIconTile(
                     modifier = Modifier
                         .size(iconSize)
                         .clip(RoundedCornerShape(18.dp))
-                        .background(app.accentColor.copy(alpha = 0.55f))
-                        .border(1.dp, Color.White.copy(alpha = 0.28f), RoundedCornerShape(18.dp)),
+                        .background(app.accentColor.copy(alpha = 0.85f))
+                        .border(1.5.dp, Color.White, RoundedCornerShape(18.dp)),
                     contentAlignment = Alignment.Center,
                 ) {
                     Text(
@@ -127,8 +128,8 @@ fun AppIconTile(
                         .offset(x = 4.dp, y = (-4).dp)
                         .size(18.dp)
                         .clip(CircleShape)
-                        .background(Color(0xE60B1224))
-                        .border(1.dp, if (app.isFavorite) SolarAmber else CyberCyan, CircleShape),
+                        .background(tokens.badgeBg)
+                        .border(1.2.dp, if (app.isFavorite) SolarAmber else CyberCyan, CircleShape),
                     contentAlignment = Alignment.Center,
                 ) {
                     Icon(
@@ -145,7 +146,7 @@ fun AppIconTile(
             Text(
                 text = app.label,
                 style = MaterialTheme.typography.bodySmall.copy(fontWeight = FontWeight.Medium),
-                color = TextPrimary,
+                color = tokens.textPrimary,
                 maxLines = 1,
                 overflow = TextOverflow.Ellipsis,
                 textAlign = TextAlign.Center,

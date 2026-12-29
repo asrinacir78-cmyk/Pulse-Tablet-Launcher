@@ -54,14 +54,13 @@ import com.example.ui.components.HeroClockWidget
 import com.example.ui.components.LiquidArcGauge
 import com.example.ui.components.OscilloscopeChart
 import com.example.ui.components.StaggeredEntrance
+import com.example.ui.components.WeeklyWrappedCard
 import com.example.ui.theme.AuroraEmerald
 import com.example.ui.theme.CyberCyan
 import com.example.ui.theme.ElectricIris
 import com.example.ui.theme.NovaRose
+import com.example.ui.theme.NovaTheme
 import com.example.ui.theme.SolarAmber
-import com.example.ui.theme.TextPrimary
-import com.example.ui.theme.TextSecondary
-import com.example.ui.theme.VoidBlack
 
 @Composable
 fun DesktopScreen(
@@ -73,6 +72,7 @@ fun DesktopScreen(
     onInspectApp: (AppItem) -> Unit,
     modifier: Modifier = Modifier,
 ) {
+    val tokens = NovaTheme.tokens
     val wallpaper = state.preferences.wallpaper
     val bounce = state.preferences.motionProfile.bounceFactor
     val t = state.telemetry
@@ -124,8 +124,8 @@ fun DesktopScreen(
                             modifier = Modifier
                                 .height(48.dp)
                                 .clip(RoundedCornerShape(24.dp))
-                                .background(Color(0x88101A33))
-                                .border(1.dp, wallpaper.primaryGlow.copy(alpha = 0.35f), RoundedCornerShape(24.dp))
+                                .background(tokens.chipBg)
+                                .border(1.2.dp, tokens.chipBorder, RoundedCornerShape(24.dp))
                                 .clickable(onClick = onOpenSpotlight)
                                 .padding(horizontal = 16.dp)
                                 .testTag("desktop_search_trigger"),
@@ -141,7 +141,7 @@ fun DesktopScreen(
                             Text(
                                 text = if (isTabletWide) "Uygulama veya komut ara…" else "Ara",
                                 style = MaterialTheme.typography.bodySmall,
-                                color = TextSecondary,
+                                color = tokens.textSecondary,
                             )
                         }
                     }
@@ -183,12 +183,12 @@ fun DesktopScreen(
                                     Text(
                                         text = "NovaDesk'i Varsayılan Başlatıcı Yap",
                                         style = MaterialTheme.typography.titleMedium,
-                                        color = TextPrimary,
+                                        color = tokens.textPrimary,
                                     )
                                     Text(
                                         text = "Ana ekran tuşunda doğrudan bu tablet masaüstü açılsın.",
                                         style = MaterialTheme.typography.bodySmall,
-                                        color = TextSecondary,
+                                        color = tokens.textSecondary,
                                     )
                                 }
                                 Spacer(modifier = Modifier.width(10.dp))
@@ -196,7 +196,7 @@ fun DesktopScreen(
                                     onClick = onRequestDefaultLauncher,
                                     colors = ButtonDefaults.buttonColors(
                                         containerColor = wallpaper.primaryGlow,
-                                        contentColor = VoidBlack,
+                                        contentColor = tokens.buttonOnAccent,
                                     ),
                                     shape = RoundedCornerShape(14.dp),
                                     contentPadding = PaddingValues(horizontal = 14.dp, vertical = 8.dp),
@@ -263,7 +263,7 @@ fun DesktopScreen(
                 val quickApps = rememberQuickApps(state)
                 StaggeredEntrance(index = 4, bounceFactor = bounce) {
                     GlassCard(
-                        accentBorder = Color.White.copy(alpha = 0.16f),
+                        accentBorder = tokens.cardAccentBorderDefault,
                         modifier = Modifier.fillMaxWidth(),
                     ) {
                         Column(modifier = Modifier.padding(18.dp)) {
@@ -274,7 +274,7 @@ fun DesktopScreen(
                                 Text(
                                     text = if (state.favoriteApps.isNotEmpty()) "Favori ve Sabitlenmiş" else "Hızlı Başlatma",
                                     style = MaterialTheme.typography.titleMedium,
-                                    color = TextPrimary,
+                                    color = tokens.textPrimary,
                                 )
                                 Spacer(modifier = Modifier.weight(1f))
                                 Row(
@@ -304,7 +304,7 @@ fun DesktopScreen(
                                 Text(
                                     text = "Uygulamalar yükleniyor…",
                                     style = MaterialTheme.typography.bodySmall,
-                                    color = TextSecondary,
+                                    color = tokens.textSecondary,
                                 )
                             } else {
                                 LazyRow(
@@ -358,6 +358,13 @@ fun DesktopScreen(
                             }
                         }
                     }
+                }
+            }
+
+            // #200 Weekly Wrapped Poster Card
+            item {
+                StaggeredEntrance(index = 6, bounceFactor = bounce) {
+                    WeeklyWrappedCard(state = state)
                 }
             }
         }
@@ -442,7 +449,7 @@ private fun LivePulseGaugeCard(
                 Text(
                     text = "${t.cpuCores} Çekirdek • ${t.thermalStatusLabel}",
                     style = MaterialTheme.typography.labelSmall,
-                    color = TextSecondary,
+                    color = NovaTheme.tokens.textSecondary,
                 )
             }
             Spacer(modifier = Modifier.height(14.dp))
@@ -505,12 +512,12 @@ private fun LiveStreamCard(
                     Text(
                         text = "Canlı Ağ ve Bellek Akışı",
                         style = MaterialTheme.typography.titleMedium,
-                        color = TextPrimary,
+                        color = NovaTheme.tokens.textPrimary,
                     )
                     Text(
                         text = "İndirme ${Formatters.formatBandwidth(t.networkDownKbps)}  •  Yükleme ${Formatters.formatBandwidth(t.networkUpKbps)}",
                         style = MaterialTheme.typography.labelSmall,
-                        color = TextSecondary,
+                        color = NovaTheme.tokens.textSecondary,
                     )
                 }
                 Spacer(modifier = Modifier.weight(1f))
@@ -543,7 +550,7 @@ private fun RecentLaunchesCard(
             Text(
                 text = "Son Açılanlar",
                 style = MaterialTheme.typography.titleMedium,
-                color = TextPrimary,
+                color = NovaTheme.tokens.textPrimary,
             )
             Spacer(modifier = Modifier.height(10.dp))
             LazyRow(horizontalArrangement = Arrangement.spacedBy(8.dp)) {
@@ -567,11 +574,12 @@ private fun StatusChip(
     text: String,
     color: Color,
 ) {
+    val tokens = NovaTheme.tokens
     Row(
         modifier = Modifier
             .clip(RoundedCornerShape(20.dp))
-            .background(Color(0x7A0B1429))
-            .border(1.dp, color.copy(alpha = 0.35f), RoundedCornerShape(20.dp))
+            .background(tokens.chipBg)
+            .border(1.dp, tokens.chipBorder, RoundedCornerShape(20.dp))
             .padding(horizontal = 12.dp, vertical = 8.dp),
         verticalAlignment = Alignment.CenterVertically,
     ) {
@@ -580,7 +588,7 @@ private fun StatusChip(
         Text(
             text = text,
             style = MaterialTheme.typography.labelSmall,
-            color = TextPrimary,
+            color = tokens.textPrimary,
             maxLines = 1,
         )
     }
@@ -593,14 +601,15 @@ private fun MiniInfoBadge(
     color: Color,
     modifier: Modifier = Modifier,
 ) {
+    val tokens = NovaTheme.tokens
     Column(
         modifier = modifier
             .clip(RoundedCornerShape(14.dp))
-            .background(Color.White.copy(alpha = 0.05f))
-            .border(1.dp, color.copy(alpha = 0.22f), RoundedCornerShape(14.dp))
+            .background(tokens.subTileBg)
+            .border(1.dp, tokens.subTileBorder, RoundedCornerShape(14.dp))
             .padding(horizontal = 10.dp, vertical = 8.dp),
     ) {
-        Text(text = label, style = MaterialTheme.typography.labelSmall, color = TextSecondary, maxLines = 1)
+        Text(text = label, style = MaterialTheme.typography.labelSmall, color = tokens.textSecondary, maxLines = 1)
         Spacer(modifier = Modifier.height(2.dp))
         Row(verticalAlignment = Alignment.CenterVertically) {
             if (value == "Varsayılan") {

@@ -53,15 +53,14 @@ import com.example.ui.components.LiquidArcGauge
 import com.example.ui.components.OrbitalUsageRing
 import com.example.ui.components.OscilloscopeChart
 import com.example.ui.components.StaggeredEntrance
+import com.example.ui.components.WeeklyWrappedCard
 import com.example.ui.theme.AuroraEmerald
 import com.example.ui.theme.CyberCyan
 import com.example.ui.theme.ElectricIris
 import com.example.ui.theme.NovaRose
+import com.example.ui.theme.NovaTheme
 import com.example.ui.theme.SkyPulse
 import com.example.ui.theme.SolarAmber
-import com.example.ui.theme.TextPrimary
-import com.example.ui.theme.TextSecondary
-import com.example.ui.theme.VoidBlack
 
 @Composable
 fun TelemetryScreen(
@@ -70,6 +69,7 @@ fun TelemetryScreen(
     onLaunchApp: (AppItem) -> Unit,
     modifier: Modifier = Modifier,
 ) {
+    val tokens = NovaTheme.tokens
     val t = state.telemetry
     val wallpaper = state.preferences.wallpaper
     val bounce = state.preferences.motionProfile.bounceFactor
@@ -97,19 +97,19 @@ fun TelemetryScreen(
                             Text(
                                 text = "Canlı Sistem İstatistikleri",
                                 style = MaterialTheme.typography.headlineMedium,
-                                color = TextPrimary,
+                                color = tokens.headerTitle,
                             )
                             Text(
                                 text = "${t.manufacturer} ${t.deviceModel} • Android ${t.androidVersion} (API ${t.apiLevel})",
                                 style = MaterialTheme.typography.labelSmall,
-                                color = TextSecondary,
+                                color = tokens.headerSubtitle,
                             )
                         }
                         Box(
                             modifier = Modifier
                                 .clip(RoundedCornerShape(14.dp))
-                                .background(AuroraEmerald.copy(alpha = 0.16f))
-                                .border(1.dp, AuroraEmerald.copy(alpha = 0.4f), RoundedCornerShape(14.dp))
+                                .background(tokens.chipBg)
+                                .border(1.2.dp, AuroraEmerald.copy(alpha = 0.65f), RoundedCornerShape(14.dp))
                                 .padding(horizontal = 12.dp, vertical = 6.dp),
                         ) {
                             Text(
@@ -194,6 +194,13 @@ fun TelemetryScreen(
                 }
             }
 
+            // #200 Weekly Wrapped Poster Card
+            item {
+                StaggeredEntrance(index = 2, bounceFactor = bounce) {
+                    WeeklyWrappedCard(state = state)
+                }
+            }
+
             // Oscilloscope Streams (Network + RAM/CPU)
             item {
                 StaggeredEntrance(index = 2, bounceFactor = bounce) {
@@ -228,7 +235,7 @@ fun TelemetryScreen(
                                 Text(
                                     text = "Günlük Uygulama Kullanım Analizi",
                                     style = MaterialTheme.typography.titleMedium,
-                                    color = TextPrimary,
+                                    color = tokens.textPrimary,
                                     modifier = Modifier.weight(1f),
                                 )
                                 if (state.hasUsageAccess) {
@@ -246,8 +253,8 @@ fun TelemetryScreen(
                                     modifier = Modifier
                                         .fillMaxWidth()
                                         .clip(RoundedCornerShape(18.dp))
-                                        .background(ElectricIris.copy(alpha = 0.14f))
-                                        .border(1.dp, ElectricIris.copy(alpha = 0.35f), RoundedCornerShape(18.dp))
+                                        .background(tokens.subTileBg)
+                                        .border(1.dp, ElectricIris.copy(alpha = 0.4f), RoundedCornerShape(18.dp))
                                         .padding(16.dp),
                                     verticalAlignment = Alignment.CenterVertically,
                                 ) {
@@ -262,12 +269,12 @@ fun TelemetryScreen(
                                         Text(
                                             text = "Kullanım Erişimi İznini Aç",
                                             style = MaterialTheme.typography.titleSmall.copy(fontWeight = FontWeight.Bold),
-                                            color = TextPrimary,
+                                            color = tokens.textPrimary,
                                         )
                                         Text(
                                             text = "Gerçek ekran süresi ve halka dağılım grafiği için sistem iznini etkinleştir.",
                                             style = MaterialTheme.typography.bodySmall,
-                                            color = TextSecondary,
+                                            color = tokens.textSecondary,
                                         )
                                     }
                                     Spacer(modifier = Modifier.width(10.dp))
@@ -292,7 +299,7 @@ fun TelemetryScreen(
                                     Text(
                                         text = "Kullanım Erişimi aktif. Bugün henüz yeterli uygulama süresi birikmedi.",
                                         style = MaterialTheme.typography.bodySmall,
-                                        color = TextSecondary,
+                                        color = tokens.textSecondary,
                                     )
                                 }
                             } else {
@@ -315,7 +322,8 @@ fun TelemetryScreen(
                                             modifier = Modifier
                                                 .fillMaxWidth()
                                                 .clip(RoundedCornerShape(14.dp))
-                                                .background(Color.White.copy(alpha = 0.04f))
+                                                .background(tokens.subTileBg)
+                                                .border(1.dp, tokens.subTileBorder, RoundedCornerShape(14.dp))
                                                 .clickable { onLaunchApp(app) }
                                                 .padding(horizontal = 12.dp, vertical = 10.dp),
                                             verticalAlignment = Alignment.CenterVertically,
@@ -335,7 +343,7 @@ fun TelemetryScreen(
                                                     Text(
                                                         text = app.label,
                                                         style = MaterialTheme.typography.bodyMedium.copy(fontWeight = FontWeight.Medium),
-                                                        color = TextPrimary,
+                                                        color = tokens.textPrimary,
                                                         maxLines = 1,
                                                         overflow = TextOverflow.Ellipsis,
                                                         modifier = Modifier.weight(1f),
@@ -356,7 +364,7 @@ fun TelemetryScreen(
                                                 LinearProgressIndicator(
                                                     progress = { (app.launchCount.toFloat() / maxLaunches.toFloat()).coerceIn(0.06f, 1f) },
                                                     color = app.accentColor,
-                                                    trackColor = Color.White.copy(alpha = 0.08f),
+                                                    trackColor = app.accentColor.copy(alpha = 0.16f),
                                                     strokeCap = StrokeCap.Round,
                                                     modifier = Modifier
                                                         .fillMaxWidth()
@@ -376,14 +384,14 @@ fun TelemetryScreen(
             item {
                 StaggeredEntrance(index = 4, bounceFactor = bounce) {
                     GlassCard(
-                        accentBorder = Color.White.copy(alpha = 0.14f),
+                        accentBorder = tokens.cardAccentBorderDefault,
                         modifier = Modifier.fillMaxWidth(),
                     ) {
                         Column(modifier = Modifier.padding(20.dp)) {
                             Text(
                                 text = "Cihaz, Pil ve Ekran Mimarisi",
                                 style = MaterialTheme.typography.titleMedium,
-                                color = TextPrimary,
+                                color = tokens.textPrimary,
                             )
                             Spacer(modifier = Modifier.height(14.dp))
                             val specs = listOf(
@@ -413,8 +421,8 @@ fun TelemetryScreen(
                                             modifier = Modifier
                                                 .weight(1f)
                                                 .clip(RoundedCornerShape(16.dp))
-                                                .background(Color.White.copy(alpha = 0.045f))
-                                                .border(1.dp, Color.White.copy(alpha = 0.07f), RoundedCornerShape(16.dp))
+                                                .background(tokens.subTileBg)
+                                                .border(1.dp, tokens.subTileBorder, RoundedCornerShape(16.dp))
                                                 .padding(horizontal = 12.dp, vertical = 12.dp),
                                             verticalAlignment = Alignment.CenterVertically,
                                         ) {
@@ -429,11 +437,11 @@ fun TelemetryScreen(
                                             }
                                             Spacer(modifier = Modifier.width(10.dp))
                                             Column {
-                                                Text(text = k, style = MaterialTheme.typography.labelSmall, color = TextSecondary)
+                                                Text(text = k, style = MaterialTheme.typography.labelSmall, color = tokens.textSecondary)
                                                 Text(
                                                     text = v,
                                                     style = MaterialTheme.typography.bodySmall.copy(fontWeight = FontWeight.SemiBold),
-                                                    color = TextPrimary,
+                                                    color = tokens.textPrimary,
                                                     maxLines = 1,
                                                     overflow = TextOverflow.Ellipsis,
                                                 )
@@ -498,6 +506,7 @@ private fun GaugeRowItems(state: LauncherUiState) {
 
 @Composable
 private fun NetworkStreamCard(state: LauncherUiState, modifier: Modifier = Modifier) {
+    val tokens = NovaTheme.tokens
     val t = state.telemetry
     GlassCard(accentBorder = CyberCyan.copy(alpha = 0.28f), modifier = modifier) {
         Column(modifier = Modifier.padding(18.dp)) {
@@ -505,7 +514,7 @@ private fun NetworkStreamCard(state: LauncherUiState, modifier: Modifier = Modif
                 Text(
                     text = "Ağ Trafiği (${t.networkType})",
                     style = MaterialTheme.typography.titleMedium,
-                    color = TextPrimary,
+                    color = tokens.textPrimary,
                     modifier = Modifier.weight(1f),
                 )
                 Text(
@@ -524,7 +533,7 @@ private fun NetworkStreamCard(state: LauncherUiState, modifier: Modifier = Modif
                 Text(
                     text = "Bağlantı kapasitesi: ${t.linkDownstreamMbps} Mbps indirme / ${t.linkUpstreamMbps} Mbps yükleme",
                     style = MaterialTheme.typography.labelSmall,
-                    color = TextSecondary,
+                    color = tokens.textSecondary,
                 )
             }
             Spacer(modifier = Modifier.height(10.dp))
@@ -541,6 +550,7 @@ private fun NetworkStreamCard(state: LauncherUiState, modifier: Modifier = Modif
 
 @Composable
 private fun MemoryCpuStreamCard(state: LauncherUiState, modifier: Modifier = Modifier) {
+    val tokens = NovaTheme.tokens
     val t = state.telemetry
     GlassCard(accentBorder = AuroraEmerald.copy(alpha = 0.28f), modifier = modifier) {
         Column(modifier = Modifier.padding(18.dp)) {
@@ -548,7 +558,7 @@ private fun MemoryCpuStreamCard(state: LauncherUiState, modifier: Modifier = Mod
                 Text(
                     text = "Bellek & Çekirdek Akışı",
                     style = MaterialTheme.typography.titleMedium,
-                    color = TextPrimary,
+                    color = tokens.textPrimary,
                     modifier = Modifier.weight(1f),
                 )
                 Text(
@@ -566,7 +576,7 @@ private fun MemoryCpuStreamCard(state: LauncherUiState, modifier: Modifier = Mod
             Text(
                 text = "NovaDesk bellek: ${String.format("%.1f", t.processRamMb)} MB • JVM Heap: ${String.format("%.1f", t.jvmHeapUsedMb)} / ${String.format("%.0f", t.jvmHeapMaxMb)} MB",
                 style = MaterialTheme.typography.labelSmall,
-                color = TextSecondary,
+                color = tokens.textSecondary,
             )
             Spacer(modifier = Modifier.height(10.dp))
             OscilloscopeChart(

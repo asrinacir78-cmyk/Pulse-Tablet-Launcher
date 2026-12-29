@@ -56,9 +56,7 @@ import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.dp
 import com.example.data.AppItem
 import com.example.data.SpotlightCommand
-import com.example.ui.theme.TextPrimary
-import com.example.ui.theme.TextSecondary
-import com.example.ui.theme.TextTertiary
+import com.example.ui.theme.NovaTheme
 
 @Composable
 fun SpotlightOverlay(
@@ -107,10 +105,11 @@ fun SpotlightOverlay(
             }
         }
 
+        val tokens = NovaTheme.tokens
         Box(
             modifier = Modifier
                 .fillMaxSize()
-                .background(Color(0xC9040711))
+                .background(tokens.overlayScrim)
                 .clickable(onClick = onDismiss)
                 .windowInsetsPadding(WindowInsets.safeDrawing)
                 .padding(horizontal = 20.dp, vertical = 24.dp),
@@ -118,8 +117,8 @@ fun SpotlightOverlay(
         ) {
             GlassCard(
                 shape = RoundedCornerShape(30.dp),
-                accentBorder = accentColor.copy(alpha = 0.45f),
-                fillColor = Color(0xEC0E172E),
+                accentBorder = if (tokens.isAero) Color.White else accentColor.copy(alpha = 0.5f),
+                fillColor = tokens.cardFillElevated,
                 modifier = Modifier
                     .fillMaxWidth()
                     .widthIn(max = 680.dp)
@@ -132,7 +131,7 @@ fun SpotlightOverlay(
                             value = query,
                             onValueChange = onQueryChange,
                             placeholder = {
-                                Text("Uygulama veya hızlı komut ara…", color = TextTertiary)
+                                Text("Uygulama veya hızlı komut ara…", color = tokens.textTertiary)
                             },
                             leadingIcon = {
                                 Icon(Icons.Rounded.Search, contentDescription = null, tint = accentColor)
@@ -140,7 +139,7 @@ fun SpotlightOverlay(
                             trailingIcon = {
                                 if (query.isNotEmpty()) {
                                     IconButton(onClick = { onQueryChange("") }) {
-                                        Icon(Icons.Rounded.Close, contentDescription = "Temizle", tint = TextSecondary)
+                                        Icon(Icons.Rounded.Close, contentDescription = "Temizle", tint = tokens.textSecondary)
                                     }
                                 }
                             },
@@ -148,11 +147,11 @@ fun SpotlightOverlay(
                             shape = RoundedCornerShape(20.dp),
                             colors = OutlinedTextFieldDefaults.colors(
                                 focusedBorderColor = accentColor,
-                                unfocusedBorderColor = Color.White.copy(alpha = 0.14f),
-                                focusedContainerColor = Color(0x66060B18),
-                                unfocusedContainerColor = Color(0x44060B18),
-                                focusedTextColor = TextPrimary,
-                                unfocusedTextColor = TextPrimary,
+                                unfocusedBorderColor = tokens.inputUnfocusedBorder,
+                                focusedContainerColor = tokens.inputFocusedBg,
+                                unfocusedContainerColor = tokens.inputUnfocusedBg,
+                                focusedTextColor = tokens.textPrimary,
+                                unfocusedTextColor = tokens.textPrimary,
                                 cursorColor = accentColor,
                             ),
                             modifier = Modifier
@@ -165,7 +164,7 @@ fun SpotlightOverlay(
                             onClick = onDismiss,
                             modifier = Modifier.testTag("spotlight_close_button"),
                         ) {
-                            Icon(Icons.Rounded.Close, contentDescription = "Kapat", tint = TextSecondary)
+                            Icon(Icons.Rounded.Close, contentDescription = "Kapat", tint = tokens.textSecondary)
                         }
                     }
 
@@ -210,7 +209,7 @@ fun SpotlightOverlay(
                                 Text(
                                     text = "SİSTEM KOMUTLARI",
                                     style = MaterialTheme.typography.labelMedium,
-                                    color = TextSecondary,
+                                    color = tokens.textSecondary,
                                     modifier = Modifier.padding(horizontal = 4.dp, vertical = 4.dp),
                                 )
                             }
@@ -219,8 +218,8 @@ fun SpotlightOverlay(
                                     modifier = Modifier
                                         .fillMaxWidth()
                                         .clip(RoundedCornerShape(16.dp))
-                                        .background(Color.White.copy(alpha = 0.05f))
-                                        .border(1.dp, Color.White.copy(alpha = 0.08f), RoundedCornerShape(16.dp))
+                                        .background(tokens.subTileBg)
+                                        .border(1.dp, tokens.subTileBorder, RoundedCornerShape(16.dp))
                                         .clickable { onRunCommand(cmd) }
                                         .padding(horizontal = 14.dp, vertical = 12.dp)
                                         .testTag("spotlight_cmd_${cmd.id}"),
@@ -245,12 +244,12 @@ fun SpotlightOverlay(
                                         Text(
                                             text = cmd.title,
                                             style = MaterialTheme.typography.titleSmall.copy(fontWeight = FontWeight.SemiBold),
-                                            color = TextPrimary,
+                                            color = tokens.textPrimary,
                                         )
                                         Text(
                                             text = cmd.subtitle,
                                             style = MaterialTheme.typography.bodySmall,
-                                            color = TextSecondary,
+                                            color = tokens.textSecondary,
                                             maxLines = 1,
                                             overflow = TextOverflow.Ellipsis,
                                         )
@@ -270,19 +269,19 @@ fun SpotlightOverlay(
                                     Icon(
                                         imageVector = Icons.Rounded.Search,
                                         contentDescription = null,
-                                        tint = TextTertiary,
+                                        tint = tokens.textTertiary,
                                         modifier = Modifier.size(40.dp),
                                     )
                                     Spacer(modifier = Modifier.height(8.dp))
                                     Text(
                                         text = "Eşleşen uygulama bulunamadı",
                                         style = MaterialTheme.typography.titleMedium,
-                                        color = TextPrimary,
+                                        color = tokens.textPrimary,
                                     )
                                     Text(
                                         text = "Farklı bir anahtar kelime dene.",
                                         style = MaterialTheme.typography.bodySmall,
-                                        color = TextSecondary,
+                                        color = tokens.textSecondary,
                                     )
                                 }
                             }

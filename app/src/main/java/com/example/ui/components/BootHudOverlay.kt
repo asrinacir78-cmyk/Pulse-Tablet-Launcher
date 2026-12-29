@@ -6,6 +6,7 @@ import androidx.compose.animation.core.LinearEasing
 import androidx.compose.animation.core.tween
 import androidx.compose.foundation.Canvas
 import androidx.compose.foundation.background
+import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.Arrangement
@@ -17,7 +18,6 @@ import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
 import androidx.compose.foundation.layout.padding
-import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material3.MaterialTheme
@@ -39,20 +39,17 @@ import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
-import com.example.ui.theme.AuroraEmerald
+import com.example.ui.theme.AeroLime
 import com.example.ui.theme.SpaceGroteskFontFamily
-import com.example.ui.theme.TextPrimary
-import com.example.ui.theme.TextSecondary
-import com.example.ui.theme.VoidBlack
 
 /**
- * Silky 60fps cinematic Boot HUD intro overlay:
- * - Single linear Animatable drives rings, scan line, wordmark, and status bar (zero jank).
- * - Tap anywhere to skip instantly.
+ * Silky 60fps Frutiger Aero Boot HUD opening:
+ * Luminous azure-to-emerald sky, glossy pearl water rings, gliding light beam, and crisp progress pill.
  */
 @Composable
 fun BootHudOverlay(
     visible: Boolean,
+    isAero: Boolean,
     accentColor: Color,
     secondaryColor: Color,
     onFinished: () -> Unit,
@@ -61,14 +58,29 @@ fun BootHudOverlay(
     if (!visible) return
 
     val progress = remember { Animatable(0f) }
-    val ringBrush = remember(accentColor, secondaryColor) {
-        Brush.sweepGradient(listOf(accentColor, secondaryColor, accentColor))
+    val bgBrush = remember(isAero) {
+        if (isAero) {
+            Brush.verticalGradient(
+                listOf(Color(0xFF0284C7), Color(0xFF38BDF8), Color(0xFF4CC93B)),
+            )
+        } else {
+            Brush.verticalGradient(
+                listOf(Color(0xFF040712), Color(0xFF0B142C), Color(0xFF050814)),
+            )
+        }
+    }
+    val ringBrush = remember(isAero, accentColor, secondaryColor) {
+        if (isAero) {
+            Brush.sweepGradient(listOf(Color.White, Color(0xFFA7F3D0), Color.White))
+        } else {
+            Brush.sweepGradient(listOf(accentColor, secondaryColor, accentColor))
+        }
     }
 
     LaunchedEffect(Unit) {
         progress.animateTo(
             targetValue = 1f,
-            animationSpec = tween(durationMillis = 1250, easing = LinearEasing),
+            animationSpec = tween(durationMillis = 1200, easing = LinearEasing),
         )
         onFinished()
     }
@@ -78,9 +90,9 @@ fun BootHudOverlay(
     val ringProgress = (p / 0.74f).coerceIn(0f, 1f)
     val easedRing = FastOutSlowInEasing.transform(ringProgress)
     val stageLabel = when {
-        p < 0.28f -> "ÇEKİRDEK BAŞLATILIYOR"
+        p < 0.28f -> if (isAero) "AERO ÇEKİRDEK BAŞLATILIYOR" else "ÇEKİRDEK BAŞLATILIYOR"
         p < 0.56f -> "TELEMETRİ & SENSÖRLER"
-        p < 0.78f -> "UZAMSAL ARAYÜZ HAZIR"
+        p < 0.78f -> if (isAero) "KRİSTAL MASAÜSTÜ HAZIR" else "MASAÜSTÜ HAZIR"
         else -> "HOŞ GELDİN"
     }
     val pct = (ringProgress * 100).toInt().coerceIn(0, 100)
@@ -89,7 +101,7 @@ fun BootHudOverlay(
         modifier = modifier
             .fillMaxSize()
             .graphicsLayer { alpha = fadeOut }
-            .background(VoidBlack)
+            .background(bgBrush)
             .clickable(
                 interactionSource = remember { MutableInteractionSource() },
                 indication = null,
@@ -98,51 +110,37 @@ fun BootHudOverlay(
             .testTag("boot_hud_overlay"),
         contentAlignment = Alignment.Center,
     ) {
-        // Lightweight single-pass HUD canvas: corner brackets, concentric rings, scan line
         Canvas(modifier = Modifier.fillMaxSize()) {
             val w = size.width
             val h = size.height
-            val cornerLen = 32.dp.toPx()
-            val pad = 28.dp.toPx()
-            val bracketColor = accentColor.copy(alpha = 0.55f * (1f - (1f - fadeOut) * 0.5f))
-            val sw = 2.dp.toPx()
 
-            // Corner HUD brackets
-            drawLine(bracketColor, Offset(pad, pad), Offset(pad + cornerLen, pad), sw)
-            drawLine(bracketColor, Offset(pad, pad), Offset(pad, pad + cornerLen), sw)
-            drawLine(bracketColor, Offset(w - pad, pad), Offset(w - pad - cornerLen, pad), sw)
-            drawLine(bracketColor, Offset(w - pad, pad), Offset(w - pad, pad + cornerLen), sw)
-            drawLine(bracketColor, Offset(pad, h - pad), Offset(pad + cornerLen, h - pad), sw)
-            drawLine(bracketColor, Offset(pad, h - pad), Offset(pad, h - pad - cornerLen), sw)
-            drawLine(bracketColor, Offset(w - pad, h - pad), Offset(w - pad - cornerLen, h - pad), sw)
-            drawLine(bracketColor, Offset(w - pad, h - pad), Offset(w - pad, h - pad - cornerLen), sw)
+            // Soft glossy white sun orb
+            drawCircle(
+                color = Color.White.copy(alpha = 0.16f),
+                radius = w.coerceAtLeast(h) * 0.34f,
+                center = Offset(center.x, center.y - 30.dp.toPx()),
+            )
 
-            // Single gliding scan line
+            // Gliding crystal light scan line
             val scanY = h * p
             drawLine(
-                color = accentColor.copy(alpha = 0.45f * fadeOut),
+                color = Color.White.copy(alpha = 0.58f * fadeOut),
                 start = Offset(0f, scanY),
                 end = Offset(w, scanY),
-                strokeWidth = 2.dp.toPx(),
-            )
-            drawLine(
-                color = Color.White.copy(alpha = 0.25f * fadeOut),
-                start = Offset(0f, scanY),
-                end = Offset(w, scanY),
-                strokeWidth = 1.dp.toPx(),
+                strokeWidth = 3.dp.toPx(),
             )
 
-            // Concentric geometric energy rings
-            val outerR = 112.dp.toPx()
-            val innerR = 88.dp.toPx()
+            // Concentric pearl water rings
+            val outerR = 116.dp.toPx()
+            val innerR = 92.dp.toPx()
             drawArc(
-                color = Color.White.copy(alpha = 0.08f),
+                color = Color.White.copy(alpha = 0.28f),
                 startAngle = 0f,
                 sweepAngle = 360f,
                 useCenter = false,
                 topLeft = Offset(center.x - outerR, center.y - outerR),
                 size = Size(outerR * 2, outerR * 2),
-                style = Stroke(width = 2.dp.toPx()),
+                style = Stroke(width = 2.5.dp.toPx()),
             )
             drawArc(
                 brush = ringBrush,
@@ -151,12 +149,12 @@ fun BootHudOverlay(
                 useCenter = false,
                 topLeft = Offset(center.x - outerR, center.y - outerR),
                 size = Size(outerR * 2, outerR * 2),
-                style = Stroke(width = 4.dp.toPx(), cap = StrokeCap.Round),
+                style = Stroke(width = 5.dp.toPx(), cap = StrokeCap.Round),
             )
             drawArc(
-                color = secondaryColor.copy(alpha = 0.65f),
+                color = Color.White.copy(alpha = 0.72f),
                 startAngle = 180f - easedRing * 160f,
-                sweepAngle = (easedRing * 260f).coerceAtLeast(12f),
+                sweepAngle = (easedRing * 250f).coerceAtLeast(16f),
                 useCenter = false,
                 topLeft = Offset(center.x - innerR, center.y - innerR),
                 size = Size(innerR * 2, innerR * 2),
@@ -180,47 +178,53 @@ fun BootHudOverlay(
                 fontWeight = FontWeight.Bold,
                 fontSize = 36.sp,
                 letterSpacing = 6.sp,
-                color = TextPrimary,
+                color = Color.White,
             )
             Spacer(modifier = Modifier.height(6.dp))
             Text(
                 text = "$pct%",
                 style = MaterialTheme.typography.titleLarge.copy(fontWeight = FontWeight.Bold),
-                color = if (pct >= 100) AuroraEmerald else accentColor,
+                color = Color.White,
             )
             Spacer(modifier = Modifier.height(14.dp))
             Box(
                 modifier = Modifier
-                    .width(200.dp)
-                    .height(4.dp)
-                    .clip(RoundedCornerShape(2.dp))
-                    .background(Color.White.copy(alpha = 0.12f)),
+                    .width(210.dp)
+                    .height(8.dp)
+                    .clip(RoundedCornerShape(6.dp))
+                    .background(Color.White.copy(alpha = 0.28f))
+                    .border(1.dp, Color.White.copy(alpha = 0.75f), RoundedCornerShape(6.dp)),
             ) {
                 Box(
                     modifier = Modifier
                         .fillMaxWidth(easedRing)
-                        .height(4.dp)
+                        .height(8.dp)
+                        .clip(RoundedCornerShape(6.dp))
                         .background(
-                            if (pct >= 100) AuroraEmerald else accentColor,
+                            if (pct >= 100) {
+                                if (isAero) AeroLime else accentColor
+                            } else {
+                                if (isAero) Color.White else accentColor
+                            },
                         ),
                 )
             }
-            Spacer(modifier = Modifier.height(10.dp))
+            Spacer(modifier = Modifier.height(12.dp))
             Row(
                 verticalAlignment = Alignment.CenterVertically,
                 horizontalArrangement = Arrangement.Center,
             ) {
                 Text(
                     text = stageLabel,
-                    style = MaterialTheme.typography.labelMedium,
-                    color = if (pct >= 100) AuroraEmerald else TextSecondary,
+                    style = MaterialTheme.typography.labelMedium.copy(fontWeight = FontWeight.Bold),
+                    color = Color.White.copy(alpha = 0.95f),
                 )
             }
             Spacer(modifier = Modifier.height(22.dp))
             Text(
                 text = "Atlamak için dokun",
                 style = MaterialTheme.typography.labelSmall,
-                color = TextSecondary.copy(alpha = 0.55f),
+                color = Color.White.copy(alpha = 0.80f),
             )
         }
     }

@@ -22,41 +22,82 @@ enum class WallpaperTheme(
     val title: String,
     val subtitle: String,
     val drawableRes: Int,
+    val isAero: Boolean,
     val primaryGlow: Color,
     val secondaryGlow: Color,
     val tertiaryGlow: Color,
+    val skyTop: Color = Color(0xFF0A1228),
+    val skyMid: Color = Color(0xFF102042),
+    val skyBottom: Color = Color(0xFF050814),
+    val hillBack: Color = Color(0xFF1E1B4B),
+    val hillFront: Color = Color(0xFF0F172A),
 ) {
     NEBULA(
         id = "nebula",
-        title = "Kozmik Nebula",
-        subtitle = "Derin çivit ve elektrik camgöbeği",
+        title = "Derin Nebula",
+        subtitle = "Kozmik bulutsu ve siyan neon ışıklar",
         drawableRes = R.drawable.img_wallpaper_nebula_1798489245683,
-        primaryGlow = CyberCyan,
-        secondaryGlow = ElectricIris,
-        tertiaryGlow = SkyPulse,
+        isAero = false,
+        primaryGlow = Color(0xFF38BDF8),
+        secondaryGlow = Color(0xFFA78BFA),
+        tertiaryGlow = Color(0xFF34D399),
+        skyTop = Color(0xFF0F2B4D),
+        skyMid = Color(0xFF1E1B4B),
+        skyBottom = Color(0xFF090F24),
+        hillBack = Color(0xFF3B1D6E),
+        hillFront = Color(0xFF0C4A6E),
     ),
     AURORA(
         id = "aurora",
-        title = "Kutup Aurorası",
-        subtitle = "Zümrüt ipek ve gece okyanusu",
+        title = "Aurora Dalgası",
+        subtitle = "Kuzey ışıkları ve zümrüt gökyüzü",
         drawableRes = R.drawable.img_wallpaper_aurora_pure_1798489258560,
-        primaryGlow = AuroraEmerald,
-        secondaryGlow = CyberCyan,
-        tertiaryGlow = ElectricIris,
+        isAero = false,
+        primaryGlow = Color(0xFF34D399),
+        secondaryGlow = Color(0xFF38BDF8),
+        tertiaryGlow = Color(0xFF818CF8),
+        skyTop = Color(0xFF062E2B),
+        skyMid = Color(0xFF0C4A6E),
+        skyBottom = Color(0xFF050B18),
+        hillBack = Color(0xFF047857),
+        hillFront = Color(0xFF065F46),
     ),
     PRISM(
         id = "prism",
-        title = "Kristal Prizma",
-        subtitle = "Mat obsidyen ve sıcak kehribar",
+        title = "Prizma Siber",
+        subtitle = "Elektrik mor ve siber ışık hatları",
         drawableRes = R.drawable.img_wallpaper_cyber_1798489246221,
-        primaryGlow = SolarAmber,
-        secondaryGlow = SkyPulse,
-        tertiaryGlow = NovaRose,
+        isAero = false,
+        primaryGlow = Color(0xFFC084FC),
+        secondaryGlow = Color(0xFF38BDF8),
+        tertiaryGlow = Color(0xFFFB7185),
+        skyTop = Color(0xFF2E1065),
+        skyMid = Color(0xFF1E1B4B),
+        skyBottom = Color(0xFF0D061A),
+        hillBack = Color(0xFF86198F),
+        hillFront = Color(0xFF4C1D95),
+    ),
+    FRUTIGER_AERO(
+        id = "frutiger_aero",
+        title = "Frutiger Aero",
+        subtitle = "Mavi gökyüzü, yeşil tepeler ve parlak cam",
+        drawableRes = R.drawable.img_wallpaper_nebula_1798489245683,
+        isAero = true,
+        primaryGlow = Color(0xFF0284C7),
+        secondaryGlow = Color(0xFF16A34A),
+        tertiaryGlow = Color(0xFF38BDF8),
+        skyTop = Color(0xFF0E8AD8),
+        skyMid = Color(0xFF53C8FF),
+        skyBottom = Color(0xFFDFF7FF),
+        hillBack = Color(0xFF2DC66D),
+        hillFront = Color(0xFF5CE04A),
     );
 
     companion object {
-        fun fromId(id: String?): WallpaperTheme =
-            entries.firstOrNull { it.id == id } ?: NEBULA
+        fun fromId(id: String?): WallpaperTheme = when (id) {
+            "frutiger_aero", "aero_meadow", "aero_aqua", "aero_sunset" -> FRUTIGER_AERO
+            else -> entries.firstOrNull { it.id == id } ?: NEBULA
+        }
     }
 }
 
@@ -102,7 +143,7 @@ enum class AppCategory(val label: String, val accent: Color) {
     SOCIAL("İletişim", AuroraEmerald),
     GAMES("Oyun", NovaRose),
     TOOLS("Araçlar", SolarAmber),
-    SYSTEM("Sistem", Color(0xFF94A3B8)),
+    SYSTEM("Sistem", Color(0xFF475569)),
 }
 
 enum class AppSortOrder(val label: String) {

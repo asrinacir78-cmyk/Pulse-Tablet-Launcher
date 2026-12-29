@@ -54,10 +54,7 @@ import com.example.data.AppSortOrder
 import com.example.ui.LauncherUiState
 import com.example.ui.components.AppIconTile
 import com.example.ui.components.GlassCard
-import com.example.ui.theme.ObsidianSurfaceHigh
-import com.example.ui.theme.TextPrimary
-import com.example.ui.theme.TextSecondary
-import com.example.ui.theme.TextTertiary
+import com.example.ui.theme.NovaTheme
 
 @Composable
 fun AppDrawerScreen(
@@ -69,8 +66,8 @@ fun AppDrawerScreen(
     onInspectApp: (AppItem) -> Unit,
     modifier: Modifier = Modifier,
 ) {
+    val tokens = NovaTheme.tokens
     val wallpaper = state.preferences.wallpaper
-    val bounce = state.preferences.motionProfile.bounceFactor
     var sortMenuOpen by remember { mutableStateOf(false) }
 
     BoxWithConstraints(modifier = modifier.fillMaxSize()) {
@@ -99,12 +96,12 @@ fun AppDrawerScreen(
                     Text(
                         text = "Uygulama Kütüphanesi",
                         style = MaterialTheme.typography.headlineMedium,
-                        color = TextPrimary,
+                        color = tokens.headerTitle,
                     )
                     Text(
                         text = "${state.filteredDrawerApps.size} / ${state.apps.size} uygulama gösteriliyor",
                         style = MaterialTheme.typography.labelSmall,
-                        color = TextSecondary,
+                        color = tokens.headerSubtitle,
                     )
                 }
                 Box {
@@ -112,8 +109,8 @@ fun AppDrawerScreen(
                         modifier = Modifier
                             .height(48.dp)
                             .clip(RoundedCornerShape(16.dp))
-                            .background(Color(0x88101A33))
-                            .border(1.dp, Color.White.copy(alpha = 0.14f), RoundedCornerShape(16.dp))
+                            .background(tokens.chipBg)
+                            .border(1.2.dp, tokens.chipBorder, RoundedCornerShape(16.dp))
                             .clickable { sortMenuOpen = true }
                             .padding(horizontal = 14.dp)
                             .testTag("drawer_sort_button"),
@@ -129,20 +126,20 @@ fun AppDrawerScreen(
                         Text(
                             text = state.sortOrder.label,
                             style = MaterialTheme.typography.labelMedium,
-                            color = TextPrimary,
+                            color = tokens.textPrimary,
                         )
                     }
                     DropdownMenu(
                         expanded = sortMenuOpen,
                         onDismissRequest = { sortMenuOpen = false },
-                        containerColor = ObsidianSurfaceHigh,
+                        containerColor = tokens.dropdownContainer,
                     ) {
                         AppSortOrder.entries.forEach { order ->
                             DropdownMenuItem(
                                 text = {
                                     Text(
                                         order.label,
-                                        color = if (state.sortOrder == order) wallpaper.primaryGlow else TextPrimary,
+                                        color = if (state.sortOrder == order) wallpaper.primaryGlow else tokens.textPrimary,
                                         fontWeight = if (state.sortOrder == order) FontWeight.Bold else FontWeight.Normal,
                                     )
                                 },
@@ -162,14 +159,14 @@ fun AppDrawerScreen(
             OutlinedTextField(
                 value = state.drawerSearchQuery,
                 onValueChange = onSearchChange,
-                placeholder = { Text("Uygulama adı veya paket ara…", color = TextTertiary) },
+                placeholder = { Text("Uygulama adı veya paket ara…", color = tokens.textTertiary) },
                 leadingIcon = {
                     Icon(Icons.Rounded.Search, contentDescription = null, tint = wallpaper.primaryGlow)
                 },
                 trailingIcon = {
                     if (state.drawerSearchQuery.isNotEmpty()) {
                         IconButton(onClick = { onSearchChange("") }) {
-                            Icon(Icons.Rounded.Close, contentDescription = "Temizle", tint = TextSecondary)
+                            Icon(Icons.Rounded.Close, contentDescription = "Temizle", tint = tokens.textSecondary)
                         }
                     }
                 },
@@ -177,11 +174,11 @@ fun AppDrawerScreen(
                 shape = RoundedCornerShape(20.dp),
                 colors = OutlinedTextFieldDefaults.colors(
                     focusedBorderColor = wallpaper.primaryGlow,
-                    unfocusedBorderColor = Color.White.copy(alpha = 0.14f),
-                    focusedContainerColor = Color(0x880B1429),
-                    unfocusedContainerColor = Color(0x660B1429),
-                    focusedTextColor = TextPrimary,
-                    unfocusedTextColor = TextPrimary,
+                    unfocusedBorderColor = tokens.inputUnfocusedBorder,
+                    focusedContainerColor = tokens.inputFocusedBg,
+                    unfocusedContainerColor = tokens.inputUnfocusedBg,
+                    focusedTextColor = tokens.textPrimary,
+                    unfocusedTextColor = tokens.textPrimary,
                 ),
                 modifier = Modifier
                     .fillMaxWidth()
@@ -202,11 +199,11 @@ fun AppDrawerScreen(
                             .height(48.dp)
                             .clip(RoundedCornerShape(16.dp))
                             .background(
-                                if (selected) cat.accent.copy(alpha = 0.24f) else Color(0x55101A33),
+                                if (selected) cat.accent.copy(alpha = 0.22f) else tokens.chipBg,
                             )
                             .border(
-                                width = 1.dp,
-                                color = if (selected) cat.accent else Color.White.copy(alpha = 0.12f),
+                                width = if (selected) 1.5.dp else 1.dp,
+                                color = if (selected) cat.accent else tokens.chipBorder,
                                 shape = RoundedCornerShape(16.dp),
                             )
                             .clickable { onSelectCategory(cat) }
@@ -217,7 +214,7 @@ fun AppDrawerScreen(
                         Text(
                             text = cat.label,
                             style = MaterialTheme.typography.labelLarge,
-                            color = if (selected) cat.accent else TextSecondary,
+                            color = if (selected) cat.accent else tokens.textSecondary,
                         )
                     }
                 }
@@ -245,41 +242,58 @@ fun AppDrawerScreen(
                         Icon(
                             Icons.Rounded.Apps,
                             contentDescription = null,
-                            tint = TextTertiary,
+                            tint = tokens.textTertiary,
                             modifier = Modifier.size(44.dp),
                         )
                         Spacer(modifier = Modifier.height(10.dp))
                         Text(
                             text = "Eşleşen uygulama bulunamadı",
                             style = MaterialTheme.typography.titleMedium,
-                            color = TextPrimary,
+                            color = tokens.textPrimary,
                         )
                         Text(
                             text = "Kategori filtresini temizle veya başka bir kelime dene.",
                             style = MaterialTheme.typography.bodySmall,
-                            color = TextSecondary,
+                            color = tokens.textSecondary,
                         )
                     }
                 }
             } else {
-                LazyVerticalGrid(
-                    columns = GridCells.Fixed(columns),
-                    verticalArrangement = Arrangement.spacedBy(12.dp),
-                    horizontalArrangement = Arrangement.spacedBy(8.dp),
-                    contentPadding = PaddingValues(bottom = 118.dp),
-                    modifier = Modifier.fillMaxSize(),
+                Box(
+                    modifier = Modifier
+                        .fillMaxSize()
+                        .clip(RoundedCornerShape(topStart = 28.dp, topEnd = 28.dp))
+                        .background(tokens.drawerGridSurface)
+                        .border(
+                            width = if (tokens.isAero) 1.2.dp else 0.dp,
+                            color = tokens.drawerGridBorder,
+                            shape = RoundedCornerShape(topStart = 28.dp, topEnd = 28.dp),
+                        ),
                 ) {
-                    items(
-                        items = state.filteredDrawerApps,
-                        key = { app -> app.packageName },
-                    ) { app ->
-                        AppIconTile(
-                            app = app,
-                            onClick = { onLaunchApp(app) },
-                            onLongClick = { onInspectApp(app) },
-                            iconSize = if (isTabletWide) 62.dp else 54.dp,
-                            modifier = Modifier.animateItem(),
-                        )
+                    LazyVerticalGrid(
+                        columns = GridCells.Fixed(columns),
+                        verticalArrangement = Arrangement.spacedBy(12.dp),
+                        horizontalArrangement = Arrangement.spacedBy(8.dp),
+                        contentPadding = PaddingValues(
+                            start = 10.dp,
+                            end = 10.dp,
+                            top = 14.dp,
+                            bottom = 118.dp,
+                        ),
+                        modifier = Modifier.fillMaxSize(),
+                    ) {
+                        items(
+                            items = state.filteredDrawerApps,
+                            key = { app -> app.packageName },
+                        ) { app ->
+                            AppIconTile(
+                                app = app,
+                                onClick = { onLaunchApp(app) },
+                                onLongClick = { onInspectApp(app) },
+                                iconSize = if (isTabletWide) 62.dp else 54.dp,
+                                modifier = Modifier.animateItem(),
+                            )
+                        }
                     }
                 }
             }

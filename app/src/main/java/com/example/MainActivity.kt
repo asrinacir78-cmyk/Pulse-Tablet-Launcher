@@ -58,9 +58,7 @@ class MainActivity : ComponentActivity() {
         }
 
         setContent {
-            MyApplicationTheme {
-                NovaDeskApp(viewModel = viewModel)
-            }
+            NovaDeskApp(viewModel = viewModel)
         }
     }
 
@@ -128,9 +126,10 @@ private fun NovaDeskApp(viewModel: LauncherViewModel) {
         scope.launch { pagerState.animateScrollToPage(0) }
     }
 
-    BoxWithConstraints(modifier = Modifier.fillMaxSize()) {
-        val isCompact = maxWidth < 620.dp
-        val wallpaper = state.preferences.wallpaper
+    MyApplicationTheme(isAero = state.preferences.wallpaper.isAero) {
+        BoxWithConstraints(modifier = Modifier.fillMaxSize()) {
+            val isCompact = maxWidth < 620.dp
+            val wallpaper = state.preferences.wallpaper
 
         // Continuous animated cosmic wallpaper + batched particles (pauses during active swipes for silky FPS)
         SpatialBackground(
@@ -243,12 +242,14 @@ private fun NovaDeskApp(viewModel: LauncherViewModel) {
         // Full-screen kinetic warp ring animation when launching any app
         LaunchBurstOverlay(event = state.launchBurst)
 
-        // Cinematic 60fps Boot HUD intro overlay (tap anywhere to skip)
-        BootHudOverlay(
-            visible = state.showBootHud,
-            accentColor = wallpaper.primaryGlow,
-            secondaryColor = wallpaper.secondaryGlow,
-            onFinished = viewModel::dismissBootHud,
-        )
+            // Cinematic 60fps Boot HUD intro overlay (tap anywhere to skip)
+            BootHudOverlay(
+                visible = state.showBootHud,
+                isAero = wallpaper.isAero,
+                accentColor = wallpaper.primaryGlow,
+                secondaryColor = wallpaper.secondaryGlow,
+                onFinished = viewModel::dismissBootHud,
+            )
+        }
     }
 }

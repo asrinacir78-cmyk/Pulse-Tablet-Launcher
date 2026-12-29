@@ -57,18 +57,16 @@ import androidx.compose.ui.input.pointer.pointerInput
 import androidx.compose.ui.layout.onSizeChanged
 import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.platform.testTag
+import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
 import com.example.data.AppItem
 import com.example.data.LauncherTab
-import com.example.ui.theme.CyberCyan
-import com.example.ui.theme.ElectricIris
-import com.example.ui.theme.TextPrimary
-import com.example.ui.theme.TextSecondary
+import com.example.ui.theme.NovaTheme
 import kotlin.math.abs
 
 /**
- * Iconic floating tablet dock with fluid horizontal drag magnification (macOS/iPadOS style)
- * plus workspace switcher icons and Spotlight trigger.
+ * Iconic Frutiger Aero glossy translucent pearl-aqua tablet dock with top glass sheen
+ * and smooth horizontal drag magnification.
  */
 @OptIn(ExperimentalFoundationApi::class)
 @Composable
@@ -83,26 +81,26 @@ fun FloatingDockBar(
     onInspectApp: (AppItem) -> Unit,
     modifier: Modifier = Modifier,
 ) {
+    val tokens = NovaTheme.tokens
     val haptic = LocalHapticFeedback.current
     var dragFraction by remember { mutableStateOf<Float?>(null) }
     var dockWidthPx by remember { mutableStateOf(1f) }
     val showDockApps = if (isCompact) emptyList() else dockedApps.take(5)
 
-    val dockBgBrush = remember {
+    val dockBgBrush = remember(tokens.isAero) {
+        Brush.verticalGradient(tokens.dockGradient)
+    }
+    val dockBorderBrush = remember(accentColor, tokens.isAero) {
         Brush.verticalGradient(
             listOf(
-                Color(0xDD14203C),
-                Color(0xE80A1124),
+                tokens.dockBorderTop,
+                accentColor.copy(alpha = if (tokens.isAero) 0.55f else 0.42f),
             ),
         )
     }
-    val dockBorderBrush = remember(accentColor) {
-        Brush.linearGradient(
-            listOf(
-                accentColor.copy(alpha = 0.45f),
-                Color.White.copy(alpha = 0.14f),
-                ElectricIris.copy(alpha = 0.35f),
-            ),
+    val searchOrbBrush = remember(accentColor, tokens.isAero) {
+        Brush.verticalGradient(
+            listOf(tokens.searchOrbTop, accentColor),
         )
     }
 
@@ -129,7 +127,7 @@ fun FloatingDockBar(
                 .clip(RoundedCornerShape(30.dp))
                 .background(dockBgBrush)
                 .border(
-                    width = 1.dp,
+                    width = 1.6.dp,
                     brush = dockBorderBrush,
                     shape = RoundedCornerShape(30.dp),
                 )
@@ -174,21 +172,21 @@ fun FloatingDockBar(
                 onClick = { onSelectTab(LauncherTab.STUDIO) },
             )
 
-            // Spotlight button
+            // Glossy Frutiger Aero crystal search orb
             Box(
                 modifier = Modifier
                     .size(48.dp)
                     .clip(CircleShape)
-                    .background(accentColor.copy(alpha = 0.16f))
-                    .border(1.dp, accentColor.copy(alpha = 0.4f), CircleShape)
-                    .clickable(onClick = onOpenSpotlight)
-                    .testTag("dock_spotlight_button"),
+                    .background(searchOrbBrush)
+                .border(1.5.dp, if (tokens.isAero) Color.White else Color.White.copy(alpha = 0.45f), CircleShape)
+                .clickable(onClick = onOpenSpotlight)
+                .testTag("dock_spotlight_button"),
                 contentAlignment = Alignment.Center,
             ) {
                 Icon(
                     imageVector = Icons.Rounded.Search,
                     contentDescription = "Ara",
-                    tint = accentColor,
+                    tint = if (tokens.isAero) Color.White else tokens.buttonOnAccent,
                     modifier = Modifier.size(22.dp),
                 )
             }
@@ -199,7 +197,7 @@ fun FloatingDockBar(
                         .padding(horizontal = 6.dp)
                         .width(1.dp)
                         .height(32.dp)
-                        .background(Color.White.copy(alpha = 0.18f)),
+                        .background(accentColor.copy(alpha = 0.28f)),
                 )
                 showDockApps.forEachIndexed { idx, app ->
                     val approxPos = (idx + 5.5f) / (showDockApps.size + 5.5f)
@@ -240,24 +238,25 @@ fun FloatingDockBar(
                                 contentDescription = app.label,
                                 modifier = Modifier
                                     .size(38.dp)
-                                    .clip(RoundedCornerShape(12.dp)),
+                                    .clip(RoundedCornerShape(12.dp))
+                                    .border(1.dp, tokens.iconRim, RoundedCornerShape(12.dp)),
                             )
                         } else {
                             Box(
                                 modifier = Modifier
                                     .size(38.dp)
                                     .clip(RoundedCornerShape(12.dp))
-                                    .background(app.accentColor.copy(alpha = 0.7f)),
+                                    .background(app.accentColor.copy(alpha = 0.85f)),
                                 contentAlignment = Alignment.Center,
                             ) {
-                                Text(app.label.take(1).uppercase(), color = Color.White)
+                                Text(app.label.take(1).uppercase(), color = Color.White, fontWeight = FontWeight.Bold)
                             }
                         }
                         if (app.launchCount > 0) {
                             Box(
                                 modifier = Modifier
                                     .align(Alignment.BottomCenter)
-                                    .size(width = 10.dp, height = 3.dp)
+                                    .size(width = 12.dp, height = 3.5.dp)
                                     .clip(CircleShape)
                                     .background(accentColor),
                             )
@@ -279,16 +278,17 @@ private fun DockNavItem(
     testTag: String,
     onClick: () -> Unit,
 ) {
+    val tokens = NovaTheme.tokens
     val bgColor by animateColorAsState(
-        targetValue = if (selected) accentColor.copy(alpha = 0.22f) else Color.Transparent,
+        targetValue = if (selected) accentColor.copy(alpha = 0.20f) else Color.Transparent,
         label = "dock_nav_bg",
     )
     val tint by animateColorAsState(
-        targetValue = if (selected) accentColor else TextSecondary,
+        targetValue = if (selected) accentColor else tokens.textSecondary,
         label = "dock_nav_tint",
     )
     val scale by animateFloatAsState(
-        targetValue = if (selected) 1.06f else 1f,
+        targetValue = if (selected) 1.05f else 1f,
         animationSpec = spring(dampingRatio = Spring.DampingRatioLowBouncy),
         label = "dock_nav_scale",
     )
@@ -303,6 +303,11 @@ private fun DockNavItem(
             }
             .clip(RoundedCornerShape(18.dp))
             .background(bgColor)
+            .border(
+                width = if (selected) 1.dp else 0.dp,
+                color = if (selected) (if (tokens.isAero) Color.White.copy(alpha = 0.9f) else accentColor.copy(alpha = 0.45f)) else Color.Transparent,
+                shape = RoundedCornerShape(18.dp),
+            )
             .clickable(onClick = onClick)
             .padding(vertical = 4.dp),
         horizontalAlignment = Alignment.CenterHorizontally,
@@ -317,8 +322,10 @@ private fun DockNavItem(
         Spacer(modifier = Modifier.height(2.dp))
         Text(
             text = label,
-            style = MaterialTheme.typography.labelSmall,
-            color = if (selected) TextPrimary else TextSecondary,
+            style = MaterialTheme.typography.labelSmall.copy(
+                fontWeight = if (selected) FontWeight.Bold else FontWeight.Normal,
+            ),
+            color = if (selected) tokens.textPrimary else tokens.textSecondary,
             maxLines = 1,
         )
     }
