@@ -87,7 +87,6 @@ class MainActivity : ComponentActivity() {
 @Composable
 private fun NovaDeskApp(viewModel: LauncherViewModel) {
     val state by viewModel.uiState.collectAsStateWithLifecycle()
-    val tilt by viewModel.tiltOffset.collectAsStateWithLifecycle()
     val scope = rememberCoroutineScope()
 
     val pagerState = rememberPagerState(
@@ -132,22 +131,22 @@ private fun NovaDeskApp(viewModel: LauncherViewModel) {
         val isCompact = maxWidth < 620.dp
         val wallpaper = state.preferences.wallpaper
 
-        // Continuous animated cosmic wallpaper + particles + tilt parallax behind everything
+        // Continuous animated cosmic wallpaper + particles + isolated tilt parallax behind everything
         SpatialBackground(
             wallpaper = wallpaper,
             motionProfile = state.preferences.motionProfile,
             showParticles = state.preferences.showParticles,
-            tiltOffset = tilt,
+            tiltFlow = viewModel.tiltOffset,
             enableTiltParallax = state.preferences.enableTiltParallax,
         )
 
-        // Spatial 3D depth-parallax workspace pager
+        // Smooth depth-parallax workspace pager (renders active page only for zero jank)
         HorizontalPager(
             state = pagerState,
             modifier = Modifier
                 .fillMaxSize()
                 .windowInsetsPadding(WindowInsets.statusBars),
-            beyondViewportPageCount = 1,
+            beyondViewportPageCount = 0,
         ) { page ->
             val pageOffset = ((pagerState.currentPage - page) + pagerState.currentPageOffsetFraction)
             val absOffset = pageOffset.absoluteValue.coerceIn(0f, 1f)
@@ -155,13 +154,10 @@ private fun NovaDeskApp(viewModel: LauncherViewModel) {
                 modifier = Modifier
                     .fillMaxSize()
                     .graphicsLayer {
-                        val scale = lerp(1f, 0.90f, absOffset)
+                        val scale = lerp(1f, 0.94f, absOffset)
                         scaleX = scale
                         scaleY = scale
-                        alpha = lerp(1f, 0.45f, absOffset)
-                        rotationY = pageOffset * -9f
-                        cameraDistance = 16f * density
-                        translationX = pageOffset * 28f
+                        alpha = lerp(1f, 0.55f, absOffset)
                     },
             ) {
                 when (LauncherTab.entries.getOrElse(page) { LauncherTab.DESKTOP }) {

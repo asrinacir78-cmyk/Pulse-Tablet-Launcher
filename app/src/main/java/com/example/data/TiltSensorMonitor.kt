@@ -12,10 +12,11 @@ import androidx.compose.ui.geometry.Offset
 import kotlinx.coroutines.flow.MutableStateFlow
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
+import kotlin.math.abs
 
 /**
- * Tracks real accelerometer tilt and remaps axes using DisplayManager rotation
- * so the wallpaper and cosmic particle layers respond naturally in landscape and portrait.
+ * Lightweight accelerometer tilt monitor using SENSOR_DELAY_UI and a deadzone threshold
+ * so resting devices emit zero unnecessary updates.
  */
 class TiltSensorMonitor(private val context: Context) : SensorEventListener {
 
@@ -28,11 +29,22 @@ class TiltSensorMonitor(private val context: Context) : SensorEventListener {
 
     private var smoothX = 0f
     private var smoothY = 0f
+    private var lastEmittedX = 0f
+    private var lastEmittedY = 0f
     private var started = false
+    private var enabled = true
+
+    fun setEnabled(isEnabled: Boolean) {
+        enabled = isEnabled
+        if (!isEnabled) {
+            stop()
+            _tilt.value = Offset.Zero
+        }
+    }
 
     fun start() {
-        if (started || accelerometer == null) return
-        sensorManager?.registerListener(this, accelerometer, SensorManager.SENSOR_DELAY_GAME)
+        if (!enabled || started || accelerometer == null) return
+        sensorManager?.registerListener(this, accelerometer, SensorManager.SENSOR_DELAY_UI)
         started = true
     }
 
@@ -43,6 +55,7 @@ class TiltSensorMonitor(private val context: Context) : SensorEventListener {
     }
 
     override fun onSensorChanged(event: SensorEvent) {
+        if (!enabled) return
         val rawX = event.values.getOrNull(0) ?: 0f
         val rawY = event.values.getOrNull(1) ?: 0f
 
@@ -56,10 +69,15 @@ class TiltSensorMonitor(private val context: Context) : SensorEventListener {
 
         val targetX = (remappedX / 7.5f).coerceIn(-1f, 1f)
         val targetY = (remappedY / 7.5f).coerceIn(-1f, 1f)
-        val alpha = 0.08f
+        val alpha = 0.14f
         smoothX += (targetX - smoothX) * alpha
         smoothY += (targetY - smoothY) * alpha
-        _tilt.value = Offset(smoothX, smoothY)
+
+        if (abs(smoothX - lastEmittedX) > 0.015f || abs(smoothY - lastEmittedY) > 0.015f) {
+            lastEmittedX = smoothX
+            lastEmittedY = smoothY
+            _tilt.value = Offset(smoothX, smoothY)
+        }
     }
 
     override fun onAccuracyChanged(sensor: Sensor?, accuracy: Int) = Unit

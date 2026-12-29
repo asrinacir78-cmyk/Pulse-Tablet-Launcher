@@ -88,6 +88,24 @@ fun FloatingDockBar(
     var dockWidthPx by remember { mutableStateOf(1f) }
     val showDockApps = if (isCompact) emptyList() else dockedApps.take(5)
 
+    val dockBgBrush = remember {
+        Brush.verticalGradient(
+            listOf(
+                Color(0xDD14203C),
+                Color(0xE80A1124),
+            ),
+        )
+    }
+    val dockBorderBrush = remember(accentColor) {
+        Brush.linearGradient(
+            listOf(
+                accentColor.copy(alpha = 0.45f),
+                Color.White.copy(alpha = 0.14f),
+                ElectricIris.copy(alpha = 0.35f),
+            ),
+        )
+    }
+
     Box(
         modifier = modifier
             .fillMaxWidth()
@@ -109,23 +127,10 @@ fun FloatingDockBar(
                     )
                 }
                 .clip(RoundedCornerShape(30.dp))
-                .background(
-                    Brush.verticalGradient(
-                        listOf(
-                            Color(0xDD14203C),
-                            Color(0xE80A1124),
-                        ),
-                    ),
-                )
+                .background(dockBgBrush)
                 .border(
                     width = 1.dp,
-                    brush = Brush.linearGradient(
-                        listOf(
-                            accentColor.copy(alpha = 0.45f),
-                            Color.White.copy(alpha = 0.14f),
-                            ElectricIris.copy(alpha = 0.35f),
-                        ),
-                    ),
+                    brush = dockBorderBrush,
                     shape = RoundedCornerShape(30.dp),
                 )
                 .padding(horizontal = 10.dp, vertical = 8.dp),

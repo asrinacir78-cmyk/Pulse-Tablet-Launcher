@@ -19,7 +19,7 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.grid.GridCells
 import androidx.compose.foundation.lazy.grid.LazyVerticalGrid
-import androidx.compose.foundation.lazy.grid.itemsIndexed
+import androidx.compose.foundation.lazy.grid.items
 import androidx.compose.foundation.lazy.items
 import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.icons.Icons
@@ -54,7 +54,6 @@ import com.example.data.AppSortOrder
 import com.example.ui.LauncherUiState
 import com.example.ui.components.AppIconTile
 import com.example.ui.components.GlassCard
-import com.example.ui.components.StaggeredEntrance
 import com.example.ui.theme.ObsidianSurfaceHigh
 import com.example.ui.theme.TextPrimary
 import com.example.ui.theme.TextSecondary
@@ -270,22 +269,17 @@ fun AppDrawerScreen(
                     contentPadding = PaddingValues(bottom = 118.dp),
                     modifier = Modifier.fillMaxSize(),
                 ) {
-                    itemsIndexed(
+                    items(
                         items = state.filteredDrawerApps,
-                        key = { _, app -> app.packageName },
-                    ) { index, app ->
-                        StaggeredEntrance(
-                            index = index.coerceAtMost(12),
-                            bounceFactor = bounce,
-                            offsetY = 18.dp,
-                        ) {
-                            AppIconTile(
-                                app = app,
-                                onClick = { onLaunchApp(app) },
-                                onLongClick = { onInspectApp(app) },
-                                iconSize = if (isTabletWide) 62.dp else 54.dp,
-                            )
-                        }
+                        key = { app -> app.packageName },
+                    ) { app ->
+                        AppIconTile(
+                            app = app,
+                            onClick = { onLaunchApp(app) },
+                            onLongClick = { onInspectApp(app) },
+                            iconSize = if (isTabletWide) 62.dp else 54.dp,
+                            modifier = Modifier.animateItem(),
+                        )
                     }
                 }
             }

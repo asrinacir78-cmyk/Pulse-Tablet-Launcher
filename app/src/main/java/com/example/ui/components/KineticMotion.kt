@@ -57,44 +57,40 @@ fun GlassCard(
     val interactionSource = remember { MutableInteractionSource() }
     val pressed by interactionSource.collectIsPressedAsState()
     val scale by animateFloatAsState(
-        targetValue = if (pressed && onClick != null) 0.968f else 1f,
+        targetValue = if (pressed && onClick != null) 0.974f else 1f,
         animationSpec = spring(
             dampingRatio = Spring.DampingRatioMediumBouncy,
-            stiffness = Spring.StiffnessMediumLow,
+            stiffness = Spring.StiffnessMedium,
         ),
         label = "glass_press_scale",
     )
-    val tiltX by animateFloatAsState(
-        targetValue = if (pressed && onClick != null) 3.5f else 0f,
-        animationSpec = spring(stiffness = Spring.StiffnessMedium),
-        label = "glass_tilt_x",
-    )
 
-    val borderBrush = Brush.linearGradient(
-        colors = listOf(
-            accentBorder.copy(alpha = (accentBorder.alpha * 1.45f).coerceAtMost(0.75f)),
-            GlassStrokeSubtle.copy(alpha = 0.08f),
-            accentBorder.copy(alpha = (accentBorder.alpha * 0.7f).coerceAtMost(0.45f)),
-        ),
-    )
+    val borderBrush = remember(accentBorder) {
+        Brush.linearGradient(
+            colors = listOf(
+                accentBorder.copy(alpha = (accentBorder.alpha * 1.4f).coerceAtMost(0.7f)),
+                GlassStrokeSubtle.copy(alpha = 0.08f),
+                accentBorder.copy(alpha = (accentBorder.alpha * 0.7f).coerceAtMost(0.42f)),
+            ),
+        )
+    }
+    val fillBrush = remember(fillColor) {
+        Brush.linearGradient(
+            colors = listOf(
+                fillColor.copy(alpha = (fillColor.alpha + 0.08f).coerceAtMost(0.92f)),
+                fillColor.copy(alpha = (fillColor.alpha - 0.06f).coerceAtLeast(0.48f)),
+            ),
+        )
+    }
 
     Box(
         modifier = modifier
             .graphicsLayer {
                 scaleX = scale
                 scaleY = scale
-                rotationX = tiltX
-                cameraDistance = 14f * density
             }
             .clip(shape)
-            .background(
-                Brush.linearGradient(
-                    colors = listOf(
-                        fillColor.copy(alpha = (fillColor.alpha + 0.08f).coerceAtMost(0.92f)),
-                        fillColor.copy(alpha = (fillColor.alpha - 0.08f).coerceAtLeast(0.42f)),
-                    ),
-                ),
-            )
+            .background(fillBrush)
             .border(width = 1.dp, brush = borderBrush, shape = shape)
             .then(
                 if (onClick != null) {

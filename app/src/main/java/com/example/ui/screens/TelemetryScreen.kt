@@ -113,7 +113,7 @@ fun TelemetryScreen(
                                 .padding(horizontal = 12.dp, vertical = 6.dp),
                         ) {
                             Text(
-                                text = "● CANLI 1Hz",
+                                text = "● CANLI",
                                 style = MaterialTheme.typography.labelSmall.copy(fontWeight = FontWeight.Bold),
                                 color = AuroraEmerald,
                             )

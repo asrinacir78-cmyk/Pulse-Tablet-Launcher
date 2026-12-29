@@ -121,8 +121,9 @@ class LauncherViewModel(application: Application) : AndroidViewModel(application
     private var rawApps: List<AppItem> = emptyList()
     private var usageByPkg: Map<String, UsageAppEntry> = emptyMap()
     private var latestPrefs: LauncherPreferences = LauncherPreferences()
+    private var isAppVisible: Boolean = true
 
-    private val historyLimit = 32
+    private val historyLimit = 24
 
     val spotlightCommands = listOf(
         SpotlightCommand("cmd_default", "Varsayılan Başlatıcı Yap", "Ana ekran rolünü NovaDesk olarak ayarla", CyberCyan),
@@ -137,6 +138,10 @@ class LauncherViewModel(application: Application) : AndroidViewModel(application
         viewModelScope.launch {
             prefsRepo.preferencesFlow.collect { prefs ->
                 latestPrefs = prefs
+                tiltMonitor.setEnabled(prefs.enableTiltParallax)
+                if (isAppVisible && prefs.enableTiltParallax) {
+                    tiltMonitor.start()
+                }
                 _uiState.update { state ->
                     state.copy(
                         preferences = prefs,
@@ -149,19 +154,24 @@ class LauncherViewModel(application: Application) : AndroidViewModel(application
         // Load installed apps & status
         refreshAppsAndStatus()
 
-        // Smooth 1-second live telemetry & clock heartbeat
+        // Lightweight clock & telemetry loop — pauses automatically when backgrounded or off stats screens
         viewModelScope.launch {
             while (true) {
-                sampleTelemetryAndClock()
-                delay(1000L)
+                if (isAppVisible) {
+                    val tab = _uiState.value.activeTab
+                    if (tab == LauncherTab.DESKTOP || tab == LauncherTab.STATS) {
+                        sampleTelemetryAndClock()
+                    }
+                }
+                delay(2000L)
             }
         }
 
-        // Periodically refresh UsageStats when granted
+        // Refresh UsageStats softly every 20s only while visible on Stats tab
         viewModelScope.launch {
             while (true) {
-                delay(8000L)
-                if (_uiState.value.hasUsageAccess) {
+                delay(20_000L)
+                if (isAppVisible && _uiState.value.hasUsageAccess && _uiState.value.activeTab == LauncherTab.STATS) {
                     refreshUsageStats()
                 }
             }
@@ -169,10 +179,15 @@ class LauncherViewModel(application: Application) : AndroidViewModel(application
     }
 
     fun startSensors() {
-        tiltMonitor.start()
+        isAppVisible = true
+        tiltMonitor.setEnabled(latestPrefs.enableTiltParallax)
+        if (latestPrefs.enableTiltParallax) {
+            tiltMonitor.start()
+        }
     }
 
     fun stopSensors() {
+        isAppVisible = false
         tiltMonitor.stop()
     }
 
@@ -332,9 +347,9 @@ class LauncherViewModel(application: Application) : AndroidViewModel(application
         }
         viewModelScope.launch {
             prefsRepo.recordAppLaunch(app.packageName)
-            delay(230L)
+            delay(110L)
             telemetryRepo.launchApp(app.packageName)
-            delay(300L)
+            delay(220L)
             _uiState.update { state ->
                 if (state.launchBurst?.id == burstId) state.copy(launchBurst = null) else state
             }

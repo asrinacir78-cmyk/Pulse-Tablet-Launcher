@@ -31,7 +31,6 @@ import androidx.compose.runtime.remember
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.hapticfeedback.HapticFeedbackType
@@ -62,17 +61,12 @@ fun AppIconTile(
     val interaction = remember { MutableInteractionSource() }
     val pressed by interaction.collectIsPressedAsState()
     val scale by animateFloatAsState(
-        targetValue = if (pressed) 0.88f else 1f,
+        targetValue = if (pressed) 0.90f else 1f,
         animationSpec = spring(
-            dampingRatio = Spring.DampingRatioLowBouncy,
+            dampingRatio = Spring.DampingRatioMediumBouncy,
             stiffness = Spring.StiffnessMedium,
         ),
         label = "app_icon_scale",
-    )
-    val tilt by animateFloatAsState(
-        targetValue = if (pressed) 8f else 0f,
-        animationSpec = spring(stiffness = Spring.StiffnessMedium),
-        label = "app_icon_tilt",
     )
 
     Column(
@@ -82,8 +76,6 @@ fun AppIconTile(
             .graphicsLayer {
                 scaleX = scale
                 scaleY = scale
-                rotationX = tilt
-                cameraDistance = 12f * density
             }
             .clip(RoundedCornerShape(20.dp))
             .combinedClickable(
@@ -98,17 +90,6 @@ fun AppIconTile(
             .padding(horizontal = 6.dp, vertical = 8.dp),
     ) {
         Box(contentAlignment = Alignment.Center) {
-            // Subtle glow halo behind icon
-            Box(
-                modifier = Modifier
-                    .size(iconSize + 4.dp)
-                    .clip(RoundedCornerShape(20.dp))
-                    .background(
-                        Brush.radialGradient(
-                            colors = listOf(app.accentColor.copy(alpha = if (pressed) 0.42f else 0.22f), Color.Transparent),
-                        ),
-                    ),
-            )
             if (app.icon != null) {
                 Image(
                     bitmap = app.icon,
@@ -118,7 +99,7 @@ fun AppIconTile(
                         .clip(RoundedCornerShape(18.dp))
                         .border(
                             width = 1.dp,
-                            color = Color.White.copy(alpha = 0.2f),
+                            color = app.accentColor.copy(alpha = if (pressed) 0.72f else 0.24f),
                             shape = RoundedCornerShape(18.dp),
                         ),
                 )
@@ -127,11 +108,7 @@ fun AppIconTile(
                     modifier = Modifier
                         .size(iconSize)
                         .clip(RoundedCornerShape(18.dp))
-                        .background(
-                            Brush.linearGradient(
-                                listOf(app.accentColor.copy(alpha = 0.8f), app.accentColor.copy(alpha = 0.35f)),
-                            ),
-                        )
+                        .background(app.accentColor.copy(alpha = 0.55f))
                         .border(1.dp, Color.White.copy(alpha = 0.28f), RoundedCornerShape(18.dp)),
                     contentAlignment = Alignment.Center,
                 ) {

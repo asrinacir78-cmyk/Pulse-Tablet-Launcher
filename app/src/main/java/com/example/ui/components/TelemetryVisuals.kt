@@ -42,8 +42,8 @@ import androidx.compose.runtime.setValue
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
-import androidx.compose.ui.geometry.CornerRadius
 import androidx.compose.ui.geometry.Offset
+import androidx.compose.ui.geometry.Rect
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
@@ -58,7 +58,6 @@ import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.example.data.UsageAppEntry
 import com.example.ui.Formatters
-import com.example.ui.theme.CyberCyan
 import com.example.ui.theme.ElectricIris
 import com.example.ui.theme.SpaceGroteskFontFamily
 import com.example.ui.theme.TextPrimary
@@ -88,27 +87,18 @@ fun HeroClockWidget(
     val secValue = sec.toIntOrNull() ?: 0
     val secSweep by animateFloatAsState(
         targetValue = (secValue / 60f) * 360f,
-        animationSpec = spring(dampingRatio = 0.7f, stiffness = Spring.StiffnessLow),
+        animationSpec = spring(dampingRatio = 0.78f, stiffness = Spring.StiffnessLow),
         label = "sec_sweep",
     )
-    val colonVisible = secValue % 2 == 0
-
-    val infinite = rememberInfiniteTransition(label = "clock_glow")
-    val pulse by infinite.animateFloat(
-        initialValue = 0.55f,
-        targetValue = 1f,
-        animationSpec = infiniteRepeatable(
-            animation = tween(1600, easing = LinearEasing),
-            repeatMode = RepeatMode.Reverse,
-        ),
-        label = "clock_pulse",
-    )
+    val arcBrush = remember(accentColor, secondaryAccent) {
+        Brush.sweepGradient(listOf(accentColor, secondaryAccent, accentColor))
+    }
 
     Row(
         modifier = modifier,
         verticalAlignment = Alignment.CenterVertically,
     ) {
-        // Kinetic orbital seconds ring
+        // Orbital seconds ring (no infinite animation loop — updates smoothly on clock ticks)
         Box(
             modifier = Modifier.size(64.dp),
             contentAlignment = Alignment.Center,
@@ -127,7 +117,7 @@ fun HeroClockWidget(
                     style = Stroke(width = strokeW),
                 )
                 drawArc(
-                    brush = Brush.sweepGradient(listOf(accentColor, secondaryAccent, accentColor)),
+                    brush = arcBrush,
                     startAngle = -90f,
                     sweepAngle = secSweep,
                     useCenter = false,
@@ -141,13 +131,13 @@ fun HeroClockWidget(
                     center.x + (r * cos(angleRad)).toFloat(),
                     center.y + (r * sin(angleRad)).toFloat(),
                 )
-                drawCircle(color = accentColor.copy(alpha = 0.45f * pulse), radius = 7.dp.toPx(), center = tip)
-                drawCircle(color = Color.White, radius = 3.dp.toPx(), center = tip)
+                drawCircle(color = accentColor.copy(alpha = 0.35f), radius = 6.dp.toPx(), center = tip)
+                drawCircle(color = Color.White, radius = 2.8.dp.toPx(), center = tip)
             }
             Text(
                 text = sec,
                 style = MaterialTheme.typography.labelLarge.copy(
-                    fontSize = 16.sp,
+                    fontSize = 15.sp,
                     fontWeight = FontWeight.Bold,
                 ),
                 color = accentColor,
@@ -162,7 +152,7 @@ fun HeroClockWidget(
                     modifier = Modifier
                         .size(7.dp)
                         .clip(CircleShape)
-                        .background(accentColor.copy(alpha = pulse)),
+                        .background(accentColor),
                 )
                 Spacer(modifier = Modifier.width(8.dp))
                 Text(
@@ -178,7 +168,7 @@ fun HeroClockWidget(
                     fontFamily = SpaceGroteskFontFamily,
                     fontWeight = FontWeight.Bold,
                     fontSize = 48.sp,
-                    color = accentColor.copy(alpha = if (colonVisible) 0.95f else 0.28f),
+                    color = accentColor.copy(alpha = if (secValue % 2 == 0) 0.95f else 0.35f),
                     modifier = Modifier.padding(horizontal = 2.dp),
                 )
                 AnimatedClockDigits(value = min, color = TextPrimary)
@@ -200,10 +190,10 @@ private fun AnimatedClockDigits(value: String, color: Color) {
         targetState = value,
         transitionSpec = {
             (slideInVertically(
-                animationSpec = spring(dampingRatio = 0.65f, stiffness = Spring.StiffnessMediumLow),
+                animationSpec = spring(dampingRatio = 0.68f, stiffness = Spring.StiffnessMediumLow),
             ) { it / 2 } + fadeIn(tween(180)))
                 .togetherWith(
-                    slideOutVertically(tween(180)) { -it / 2 } + fadeOut(tween(140)),
+                    slideOutVertically(tween(160)) { -it / 2 } + fadeOut(tween(120)),
                 )
                 .using(SizeTransform(clip = false))
         },
@@ -235,19 +225,39 @@ fun LiquidArcGauge(
 ) {
     val animatedProgress by animateFloatAsState(
         targetValue = progress.coerceIn(0f, 1f),
-        animationSpec = spring(dampingRatio = 0.68f, stiffness = Spring.StiffnessLow),
+        animationSpec = spring(dampingRatio = 0.72f, stiffness = Spring.StiffnessLow),
         label = "gauge_progress",
     )
-    val infinite = rememberInfiniteTransition(label = "liquid_wave")
-    val wavePhase by infinite.animateFloat(
-        initialValue = 0f,
-        targetValue = (2 * PI).toFloat(),
-        animationSpec = infiniteRepeatable(
-            animation = tween(2600, easing = LinearEasing),
-            repeatMode = RepeatMode.Restart,
-        ),
-        label = "wave_phase",
-    )
+    // Only allocate an infinite transition when the liquid wave is actually shown!
+    val wavePhase = if (showLiquidWave) {
+        val infinite = rememberInfiniteTransition(label = "liquid_wave")
+        val phase by infinite.animateFloat(
+            initialValue = 0f,
+            targetValue = (2 * PI).toFloat(),
+            animationSpec = infiniteRepeatable(
+                animation = tween(3600, easing = LinearEasing),
+                repeatMode = RepeatMode.Restart,
+            ),
+            label = "wave_phase",
+        )
+        phase
+    } else {
+        0f
+    }
+
+    val arcBrush = remember(accentColor, secondaryAccent) {
+        Brush.sweepGradient(listOf(accentColor, secondaryAccent, accentColor))
+    }
+    val waveBrush = remember(accentColor, secondaryAccent) {
+        Brush.verticalGradient(
+            colors = listOf(
+                accentColor.copy(alpha = 0.38f),
+                secondaryAccent.copy(alpha = 0.14f),
+            ),
+        )
+    }
+    val wavePath = remember { Path() }
+    val clipCircle = remember { Path() }
 
     Column(
         modifier = modifier,
@@ -263,45 +273,34 @@ fun LiquidArcGauge(
                 val arcSize = Size(size.width - pad * 2, size.height - pad * 2)
                 val innerRadius = (arcSize.minDimension / 2f) - strokeW * 0.9f
 
-                // Optional liquid animated interior (great for Battery & RAM)
                 if (showLiquidWave && innerRadius > 10f) {
-                    val clipCircle = Path().apply {
-                        addOval(
-                            androidx.compose.ui.geometry.Rect(
-                                center.x - innerRadius,
-                                center.y - innerRadius,
-                                center.x + innerRadius,
-                                center.y + innerRadius,
-                            ),
-                        )
-                    }
+                    clipCircle.reset()
+                    clipCircle.addOval(
+                        Rect(
+                            center.x - innerRadius,
+                            center.y - innerRadius,
+                            center.x + innerRadius,
+                            center.y + innerRadius,
+                        ),
+                    )
                     clipPath(clipCircle) {
                         val waterTop = center.y + innerRadius - (animatedProgress * innerRadius * 2f)
-                        val wavePath = Path().apply {
-                            moveTo(center.x - innerRadius, center.y + innerRadius)
-                            val steps = 28
-                            for (i in 0..steps) {
-                                val fx = i.toFloat() / steps
-                                val x = (center.x - innerRadius) + fx * innerRadius * 2f
-                                val y = waterTop + sin(fx * 2f * PI + wavePhase).toFloat() * 4.dp.toPx()
-                                lineTo(x, y)
-                            }
-                            lineTo(center.x + innerRadius, center.y + innerRadius)
-                            close()
+                        wavePath.reset()
+                        wavePath.moveTo(center.x - innerRadius, center.y + innerRadius)
+                        val steps = 16
+                        val amp = 3.5.dp.toPx()
+                        for (i in 0..steps) {
+                            val fx = i.toFloat() / steps
+                            val x = (center.x - innerRadius) + fx * innerRadius * 2f
+                            val y = waterTop + sin(fx * 2f * PI + wavePhase).toFloat() * amp
+                            wavePath.lineTo(x, y)
                         }
-                        drawPath(
-                            path = wavePath,
-                            brush = Brush.verticalGradient(
-                                colors = listOf(
-                                    accentColor.copy(alpha = 0.42f),
-                                    secondaryAccent.copy(alpha = 0.16f),
-                                ),
-                            ),
-                        )
+                        wavePath.lineTo(center.x + innerRadius, center.y + innerRadius)
+                        wavePath.close()
+                        drawPath(path = wavePath, brush = waveBrush)
                     }
                 }
 
-                // Track arc
                 drawArc(
                     color = Color.White.copy(alpha = 0.1f),
                     startAngle = 135f,
@@ -311,10 +310,9 @@ fun LiquidArcGauge(
                     size = arcSize,
                     style = Stroke(width = strokeW, cap = StrokeCap.Round),
                 )
-                // Active arc
                 val sweep = 270f * animatedProgress
                 drawArc(
-                    brush = Brush.sweepGradient(listOf(accentColor, secondaryAccent, accentColor)),
+                    brush = arcBrush,
                     startAngle = 135f,
                     sweepAngle = sweep.coerceAtLeast(2f),
                     useCenter = false,
@@ -323,15 +321,14 @@ fun LiquidArcGauge(
                     style = Stroke(width = strokeW, cap = StrokeCap.Round),
                 )
 
-                // Glowing leading orb
                 val tipRad = Math.toRadians((135f + sweep).toDouble())
                 val r = arcSize.minDimension / 2f
                 val tip = Offset(
                     center.x + (r * cos(tipRad)).toFloat(),
                     center.y + (r * sin(tipRad)).toFloat(),
                 )
-                drawCircle(color = accentColor.copy(alpha = 0.35f), radius = 7.dp.toPx(), center = tip)
-                drawCircle(color = Color.White, radius = 3.dp.toPx(), center = tip)
+                drawCircle(color = accentColor.copy(alpha = 0.35f), radius = 6.dp.toPx(), center = tip)
+                drawCircle(color = Color.White, radius = 2.8.dp.toPx(), center = tip)
             }
 
             Column(horizontalAlignment = Alignment.CenterHorizontally) {
@@ -371,13 +368,14 @@ fun OscilloscopeChart(
     heightDp: Dp = 110.dp,
     modifier: Modifier = Modifier,
 ) {
-    val infinite = rememberInfiniteTransition(label = "osc_pulse")
-    val dotPulse by infinite.animateFloat(
-        initialValue = 0.35f,
-        targetValue = 1f,
-        animationSpec = infiniteRepeatable(tween(900), RepeatMode.Reverse),
-        label = "osc_dot",
-    )
+    val linePath = remember { Path() }
+    val fillPath = remember { Path() }
+    val primaryFill = remember(accentColor) {
+        Brush.verticalGradient(colors = listOf(accentColor.copy(alpha = 0.30f), Color.Transparent))
+    }
+    val secondaryFill = remember(secondaryColor) {
+        Brush.verticalGradient(colors = listOf(secondaryColor.copy(alpha = 0.24f), Color.Transparent))
+    }
 
     Canvas(
         modifier = modifier
@@ -403,15 +401,15 @@ fun OscilloscopeChart(
             1f,
         )
 
-        fun drawStream(data: List<Float>, color: Color, drawDot: Boolean) {
+        fun drawStream(data: List<Float>, color: Color, fillBrush: Brush, drawDot: Boolean) {
             if (data.size < 2) return
             val stepX = w / (data.size - 1).coerceAtLeast(1)
-            val linePath = Path()
-            val fillPath = Path()
+            linePath.reset()
+            fillPath.reset()
             var lastPt = Offset.Zero
 
-            data.forEachIndexed { idx, value ->
-                val norm = (value / combinedMax).coerceIn(0f, 1f)
+            for (idx in data.indices) {
+                val norm = (data[idx] / combinedMax).coerceIn(0f, 1f)
                 val x = idx * stepX
                 val y = h - 8.dp.toPx() - norm * (h - 18.dp.toPx())
                 val pt = Offset(x, y)
@@ -429,28 +427,23 @@ fun OscilloscopeChart(
             fillPath.lineTo(lastPt.x, h)
             fillPath.close()
 
-            drawPath(
-                path = fillPath,
-                brush = Brush.verticalGradient(
-                    colors = listOf(color.copy(alpha = 0.34f), Color.Transparent),
-                ),
-            )
+            drawPath(path = fillPath, brush = fillBrush)
             drawPath(
                 path = linePath,
                 color = color,
-                style = Stroke(width = 2.6.dp.toPx(), cap = StrokeCap.Round),
+                style = Stroke(width = 2.4.dp.toPx(), cap = StrokeCap.Round),
             )
             if (drawDot) {
-                drawCircle(color = color.copy(alpha = 0.38f * dotPulse), radius = 9.dp.toPx(), center = lastPt)
-                drawCircle(color = Color.White, radius = 3.5.dp.toPx(), center = lastPt)
+                drawCircle(color = color.copy(alpha = 0.35f), radius = 7.dp.toPx(), center = lastPt)
+                drawCircle(color = Color.White, radius = 3.2.dp.toPx(), center = lastPt)
             }
         }
 
         if (secondarySamples.size >= 2) {
-            drawStream(secondarySamples, secondaryColor, drawDot = false)
+            drawStream(secondarySamples, secondaryColor, secondaryFill, drawDot = false)
         }
         if (samples.size >= 2) {
-            drawStream(samples, accentColor, drawDot = true)
+            drawStream(samples, accentColor, primaryFill, drawDot = true)
         }
     }
 }
@@ -461,7 +454,7 @@ fun OrbitalUsageRing(
     modifier: Modifier = Modifier,
 ) {
     if (entries.isEmpty()) return
-    val top = entries.take(6)
+    val top = remember(entries) { entries.take(6) }
     var selectedIdx by remember { mutableIntStateOf(0) }
     val active = top.getOrElse(selectedIdx) { top.first() }
 

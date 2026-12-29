@@ -52,6 +52,27 @@ class DeviceTelemetryRepository(private val context: Context) {
     private var initialTxBytes: Long = lastTxBytes
     private var lastSampleTimeMs: Long = SystemClock.elapsedRealtime()
     private var lastProcessCpuTimeMs: Long = Process.getElapsedCpuTime()
+    private var lastSlowRefreshMs: Long = 0L
+    private var cachedStorageTotal: Long = 1L
+    private var cachedStorageAvail: Long = 0L
+    private var cachedStoragePct: Float = 0f
+    private var cachedBatteryPct: Int = 0
+    private var cachedIsCharging: Boolean = false
+    private var cachedChargeSource: String = "Pil"
+    private var cachedBatteryTemp: Float = 0f
+    private var cachedBatteryVolt: Int = 0
+    private var cachedBatteryHealth: String = "İyi"
+    private var cachedBatteryTech: String = "Li-ion"
+    private var cachedMaxFreqMhz: Int = 0
+    private var cachedWidthPx: Int = 0
+    private var cachedHeightPx: Int = 0
+    private var cachedDensityDpi: Int = 0
+    private var cachedRefreshRate: Float = 60f
+    private var cachedThermalLabel: String = "Serin"
+    private val cachedCpuCores: Int = Runtime.getRuntime().availableProcessors().coerceAtLeast(1)
+    private val cachedCpuAbi: String = Build.SUPPORTED_ABIS.firstOrNull() ?: "arm64-v8a"
+    private val cachedModel: String = Build.MODEL.orEmpty()
+    private val cachedManufacturer: String = Build.MANUFACTURER.orEmpty().replaceFirstChar { it.uppercase() }
 
     private val accentPalette = listOf(
         CyberCyan,
@@ -291,6 +312,9 @@ class DeviceTelemetryRepository(private val context: Context) {
         userAppsCount: Int,
         systemAppsCount: Int,
     ): SystemTelemetry = withContext(Dispatchers.IO) {
+        val nowMs = SystemClock.elapsedRealtime()
+        val refreshSlowMetrics = (nowMs - lastSlowRefreshMs) > 10_000L || lastSlowRefreshMs == 0L
+
         val am = context.getSystemService(ActivityManager::class.java)
         val memInfo = ActivityManager.MemoryInfo()
         am?.getMemoryInfo(memInfo)
@@ -301,88 +325,90 @@ class DeviceTelemetryRepository(private val context: Context) {
         val runtime = Runtime.getRuntime()
         val jvmUsedMb = (runtime.totalMemory() - runtime.freeMemory()) / (1024f * 1024f)
         val jvmMaxMb = (runtime.maxMemory() / (1024f * 1024f)).coerceAtLeast(1f)
-        val processMemMb = try {
-            val myMem = am?.getProcessMemoryInfo(intArrayOf(Process.myPid()))?.firstOrNull()
-            (myMem?.totalPss ?: 0) / 1024f
-        } catch (_: Exception) {
-            jvmUsedMb
+        val processMemMb = runtime.totalMemory() / (1024f * 1024f)
+
+        if (refreshSlowMetrics) {
+            lastSlowRefreshMs = nowMs
+            val statFs = try {
+                StatFs(Environment.getDataDirectory().path)
+            } catch (_: Exception) {
+                null
+            }
+            cachedStorageTotal = statFs?.totalBytes?.coerceAtLeast(1L) ?: 1L
+            cachedStorageAvail = statFs?.availableBytes?.coerceAtLeast(0L) ?: 0L
+            cachedStoragePct = ((cachedStorageTotal - cachedStorageAvail).toFloat() / cachedStorageTotal.toFloat()).coerceIn(0f, 1f)
+
+            val batteryIntent = try {
+                context.registerReceiver(null, IntentFilter(Intent.ACTION_BATTERY_CHANGED))
+            } catch (_: Exception) {
+                null
+            }
+            val level = batteryIntent?.getIntExtra(BatteryManager.EXTRA_LEVEL, -1) ?: -1
+            val scale = batteryIntent?.getIntExtra(BatteryManager.EXTRA_SCALE, 100) ?: 100
+            cachedBatteryPct = if (level >= 0 && scale > 0) ((level * 100f) / scale).toInt().coerceIn(0, 100) else cachedBatteryPct
+            val status = batteryIntent?.getIntExtra(BatteryManager.EXTRA_STATUS, -1) ?: -1
+            cachedIsCharging = status == BatteryManager.BATTERY_STATUS_CHARGING || status == BatteryManager.BATTERY_STATUS_FULL
+            val plugged = batteryIntent?.getIntExtra(BatteryManager.EXTRA_PLUGGED, 0) ?: 0
+            cachedChargeSource = when (plugged) {
+                BatteryManager.BATTERY_PLUGGED_AC -> "Priz (AC)"
+                BatteryManager.BATTERY_PLUGGED_USB -> "USB"
+                BatteryManager.BATTERY_PLUGGED_WIRELESS -> "Kablosuz"
+                else -> if (cachedIsCharging) "Şarjda" else "Pil"
+            }
+            cachedBatteryTemp = (batteryIntent?.getIntExtra(BatteryManager.EXTRA_TEMPERATURE, 0) ?: 0) / 10f
+            cachedBatteryVolt = batteryIntent?.getIntExtra(BatteryManager.EXTRA_VOLTAGE, 0) ?: 0
+            val health = batteryIntent?.getIntExtra(BatteryManager.EXTRA_HEALTH, BatteryManager.BATTERY_HEALTH_UNKNOWN)
+            cachedBatteryHealth = when (health) {
+                BatteryManager.BATTERY_HEALTH_GOOD -> "Sağlıklı"
+                BatteryManager.BATTERY_HEALTH_OVERHEAT -> "Aşırı Sıcak"
+                BatteryManager.BATTERY_HEALTH_COLD -> "Soğuk"
+                BatteryManager.BATTERY_HEALTH_DEAD -> "Zayıf"
+                BatteryManager.BATTERY_HEALTH_OVER_VOLTAGE -> "Yüksek Voltaj"
+                else -> "İyi"
+            }
+            cachedBatteryTech = batteryIntent?.getStringExtra(BatteryManager.EXTRA_TECHNOLOGY).orEmpty().ifBlank { "Li-ion" }
+
+            if (cachedMaxFreqMhz == 0) {
+                cachedMaxFreqMhz = readCpuFreqMhz("/sys/devices/system/cpu/cpu0/cpufreq/cpuinfo_max_freq")
+            }
+
+            cachedThermalLabel = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
+                val pm = context.getSystemService(PowerManager::class.java)
+                when (pm?.currentThermalStatus) {
+                    PowerManager.THERMAL_STATUS_NONE -> "Serin"
+                    PowerManager.THERMAL_STATUS_LIGHT -> "Normal"
+                    PowerManager.THERMAL_STATUS_MODERATE -> "Ilık"
+                    PowerManager.THERMAL_STATUS_SEVERE -> "Sıcak"
+                    PowerManager.THERMAL_STATUS_CRITICAL -> "Kritik"
+                    PowerManager.THERMAL_STATUS_EMERGENCY -> "Acil"
+                    else -> "Serin"
+                }
+            } else {
+                if (cachedBatteryTemp > 41f) "Ilık" else "Serin"
+            }
+
+            val displayManager = context.getSystemService(DisplayManager::class.java)
+            val display = displayManager?.getDisplay(Display.DEFAULT_DISPLAY)
+            val metrics = context.resources.displayMetrics
+            cachedWidthPx = display?.mode?.physicalWidth ?: metrics.widthPixels
+            cachedHeightPx = display?.mode?.physicalHeight ?: metrics.heightPixels
+            cachedDensityDpi = metrics.densityDpi
+            cachedRefreshRate = display?.refreshRate ?: 60f
         }
 
-        val statFs = try {
-            StatFs(Environment.getDataDirectory().path)
-        } catch (_: Exception) {
-            null
-        }
-        val totalStorage = statFs?.totalBytes?.coerceAtLeast(1L) ?: 1L
-        val availStorage = statFs?.availableBytes?.coerceAtLeast(0L) ?: 0L
-        val storagePercent = ((totalStorage - availStorage).toFloat() / totalStorage.toFloat()).coerceIn(0f, 1f)
-
-        // Battery info via sticky broadcast
-        val batteryIntent = try {
-            context.registerReceiver(null, IntentFilter(Intent.ACTION_BATTERY_CHANGED))
-        } catch (_: Exception) {
-            null
-        }
-        val level = batteryIntent?.getIntExtra(BatteryManager.EXTRA_LEVEL, -1) ?: -1
-        val scale = batteryIntent?.getIntExtra(BatteryManager.EXTRA_SCALE, 100) ?: 100
-        val batteryPct = if (level >= 0 && scale > 0) ((level * 100f) / scale).toInt().coerceIn(0, 100) else 0
-        val status = batteryIntent?.getIntExtra(BatteryManager.EXTRA_STATUS, -1) ?: -1
-        val isCharging = status == BatteryManager.BATTERY_STATUS_CHARGING || status == BatteryManager.BATTERY_STATUS_FULL
-        val plugged = batteryIntent?.getIntExtra(BatteryManager.EXTRA_PLUGGED, 0) ?: 0
-        val chargeSource = when (plugged) {
-            BatteryManager.BATTERY_PLUGGED_AC -> "Priz (AC)"
-            BatteryManager.BATTERY_PLUGGED_USB -> "USB"
-            BatteryManager.BATTERY_PLUGGED_WIRELESS -> "Kablosuz"
-            else -> if (isCharging) "Şarjda" else "Pil"
-        }
-        val tempTenths = batteryIntent?.getIntExtra(BatteryManager.EXTRA_TEMPERATURE, 0) ?: 0
-        val voltageMv = batteryIntent?.getIntExtra(BatteryManager.EXTRA_VOLTAGE, 0) ?: 0
-        val health = batteryIntent?.getIntExtra(BatteryManager.EXTRA_HEALTH, BatteryManager.BATTERY_HEALTH_UNKNOWN)
-        val healthLabel = when (health) {
-            BatteryManager.BATTERY_HEALTH_GOOD -> "Sağlıklı"
-            BatteryManager.BATTERY_HEALTH_OVERHEAT -> "Aşırı Sıcak"
-            BatteryManager.BATTERY_HEALTH_COLD -> "Soğuk"
-            BatteryManager.BATTERY_HEALTH_DEAD -> "Zayıf"
-            BatteryManager.BATTERY_HEALTH_OVER_VOLTAGE -> "Yüksek Voltaj"
-            else -> "İyi"
-        }
-        val tech = batteryIntent?.getStringExtra(BatteryManager.EXTRA_TECHNOLOGY).orEmpty().ifBlank { "Li-ion" }
-
-        // CPU info
-        val cpuCores = runtime.availableProcessors().coerceAtLeast(1)
-        val cpuAbi = Build.SUPPORTED_ABIS.firstOrNull() ?: "arm64-v8a"
-        val maxFreqMhz = readCpuFreqMhz("/sys/devices/system/cpu/cpu0/cpufreq/cpuinfo_max_freq")
         val curFreqMhz = readCpuFreqMhz("/sys/devices/system/cpu/cpu0/cpufreq/scaling_cur_freq")
-
-        val nowMs = SystemClock.elapsedRealtime()
         val dtSec = ((nowMs - lastSampleTimeMs).coerceAtLeast(250L)) / 1000f
         val nowCpuMs = Process.getElapsedCpuTime()
-        val cpuDeltaRatio = ((nowCpuMs - lastProcessCpuTimeMs).coerceAtLeast(0L) / (dtSec * 1000f * cpuCores))
+        val cpuDeltaRatio = ((nowCpuMs - lastProcessCpuTimeMs).coerceAtLeast(0L) / (dtSec * 1000f * cachedCpuCores))
             .coerceIn(0f, 1f)
         lastProcessCpuTimeMs = nowCpuMs
 
-        val freqLoad = if (maxFreqMhz > 0 && curFreqMhz > 0) {
-            (curFreqMhz.toFloat() / maxFreqMhz.toFloat()).coerceIn(0.08f, 1f)
+        val freqLoad = if (cachedMaxFreqMhz > 0 && curFreqMhz > 0) {
+            (curFreqMhz.toFloat() / cachedMaxFreqMhz.toFloat()).coerceIn(0.08f, 1f)
         } else {
             (ramPercent * 0.45f + cpuDeltaRatio * 0.55f).coerceIn(0.08f, 0.95f)
         }
 
-        val thermalLabel = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
-            val pm = context.getSystemService(PowerManager::class.java)
-            when (pm?.currentThermalStatus) {
-                PowerManager.THERMAL_STATUS_NONE -> "Serin"
-                PowerManager.THERMAL_STATUS_LIGHT -> "Normal"
-                PowerManager.THERMAL_STATUS_MODERATE -> "Ilık"
-                PowerManager.THERMAL_STATUS_SEVERE -> "Sıcak"
-                PowerManager.THERMAL_STATUS_CRITICAL -> "Kritik"
-                PowerManager.THERMAL_STATUS_EMERGENCY -> "Acil"
-                else -> "Serin"
-            }
-        } else {
-            if (tempTenths > 410) "Ilık" else "Serin"
-        }
-
-        // Network traffic & capabilities
         val rxNow = TrafficStats.getTotalRxBytes().takeIf { it >= 0 } ?: lastRxBytes
         val txNow = TrafficStats.getTotalTxBytes().takeIf { it >= 0 } ?: lastTxBytes
         val rxKbps = (((rxNow - lastRxBytes).coerceAtLeast(0L)) * 8f / 1000f) / dtSec
@@ -405,14 +431,6 @@ class DeviceTelemetryRepository(private val context: Context) {
         val linkDownMbps = (caps?.linkDownstreamBandwidthKbps ?: 0) / 1000
         val linkUpMbps = (caps?.linkUpstreamBandwidthKbps ?: 0) / 1000
 
-        // Display metrics
-        val displayManager = context.getSystemService(DisplayManager::class.java)
-        val display = displayManager?.getDisplay(Display.DEFAULT_DISPLAY)
-        val metrics = context.resources.displayMetrics
-        val widthPx = display?.mode?.physicalWidth ?: metrics.widthPixels
-        val heightPx = display?.mode?.physicalHeight ?: metrics.heightPixels
-        val refreshRate = display?.refreshRate ?: 60f
-
         SystemTelemetry(
             totalRamBytes = totalRam,
             availableRamBytes = availRam,
@@ -421,22 +439,22 @@ class DeviceTelemetryRepository(private val context: Context) {
             jvmHeapUsedMb = jvmUsedMb,
             jvmHeapMaxMb = jvmMaxMb,
             isLowMemory = memInfo.lowMemory,
-            totalStorageBytes = totalStorage,
-            availableStorageBytes = availStorage,
-            usedStoragePercent = storagePercent,
-            batteryPercent = batteryPct,
-            isCharging = isCharging,
-            chargeSource = chargeSource,
-            batteryTempCelsius = tempTenths / 10f,
-            batteryVoltageMv = voltageMv,
-            batteryHealthLabel = healthLabel,
-            batteryTechnology = tech,
-            cpuCores = cpuCores,
-            cpuAbi = cpuAbi,
-            cpuMaxFreqMhz = maxFreqMhz,
+            totalStorageBytes = cachedStorageTotal,
+            availableStorageBytes = cachedStorageAvail,
+            usedStoragePercent = cachedStoragePct,
+            batteryPercent = cachedBatteryPct,
+            isCharging = cachedIsCharging,
+            chargeSource = cachedChargeSource,
+            batteryTempCelsius = cachedBatteryTemp,
+            batteryVoltageMv = cachedBatteryVolt,
+            batteryHealthLabel = cachedBatteryHealth,
+            batteryTechnology = cachedBatteryTech,
+            cpuCores = cachedCpuCores,
+            cpuAbi = cachedCpuAbi,
+            cpuMaxFreqMhz = cachedMaxFreqMhz,
             cpuCurrentFreqMhz = curFreqMhz,
             cpuLoadEstimate = freqLoad,
-            thermalStatusLabel = thermalLabel,
+            thermalStatusLabel = cachedThermalLabel,
             networkType = netType,
             isNetworkConnected = connected,
             networkDownKbps = rxKbps,
@@ -445,15 +463,15 @@ class DeviceTelemetryRepository(private val context: Context) {
             sessionTxBytes = (txNow - initialTxBytes).coerceAtLeast(0L),
             linkDownstreamMbps = linkDownMbps,
             linkUpstreamMbps = linkUpMbps,
-            screenWidthPx = widthPx,
-            screenHeightPx = heightPx,
-            densityDpi = metrics.densityDpi,
-            refreshRateHz = refreshRate,
-            deviceModel = Build.MODEL.orEmpty(),
-            manufacturer = Build.MANUFACTURER.orEmpty().replaceFirstChar { it.uppercase() },
+            screenWidthPx = cachedWidthPx,
+            screenHeightPx = cachedHeightPx,
+            densityDpi = cachedDensityDpi,
+            refreshRateHz = cachedRefreshRate,
+            deviceModel = cachedModel,
+            manufacturer = cachedManufacturer,
             androidVersion = Build.VERSION.RELEASE.orEmpty(),
             apiLevel = Build.VERSION.SDK_INT,
-            uptimeMillis = SystemClock.elapsedRealtime(),
+            uptimeMillis = nowMs,
             totalInstalledApps = totalInstalledApps,
             userAppsCount = userAppsCount,
             systemAppsCount = systemAppsCount,
@@ -501,16 +519,16 @@ class DeviceTelemetryRepository(private val context: Context) {
     private fun drawableToImageBitmap(drawable: Drawable): ImageBitmap {
         if (drawable is BitmapDrawable && drawable.bitmap != null) {
             val bmp = drawable.bitmap
-            return if (bmp.width > 144 || bmp.height > 144) {
-                Bitmap.createScaledBitmap(bmp, 128, 128, true).asImageBitmap()
+            return if (bmp.width > 96 || bmp.height > 96) {
+                Bitmap.createScaledBitmap(bmp, 96, 96, true).asImageBitmap()
             } else {
                 bmp.asImageBitmap()
             }
         }
-        val width = drawable.intrinsicWidth.takeIf { it > 0 } ?: 128
-        val height = drawable.intrinsicHeight.takeIf { it > 0 } ?: 128
-        val targetW = width.coerceAtMost(128)
-        val targetH = height.coerceAtMost(128)
+        val width = drawable.intrinsicWidth.takeIf { it > 0 } ?: 96
+        val height = drawable.intrinsicHeight.takeIf { it > 0 } ?: 96
+        val targetW = width.coerceAtMost(96)
+        val targetH = height.coerceAtMost(96)
         val bitmap = Bitmap.createBitmap(targetW, targetH, Bitmap.Config.ARGB_8888)
         val canvas = Canvas(bitmap)
         drawable.setBounds(0, 0, canvas.width, canvas.height)
