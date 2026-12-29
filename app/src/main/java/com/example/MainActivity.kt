@@ -1,0 +1,246 @@
+package com.example
+
+import android.content.Intent
+import android.os.Bundle
+import androidx.activity.ComponentActivity
+import androidx.activity.compose.BackHandler
+import androidx.activity.compose.rememberLauncherForActivityResult
+import androidx.activity.compose.setContent
+import androidx.activity.enableEdgeToEdge
+import androidx.activity.result.contract.ActivityResultContracts
+import androidx.activity.viewModels
+import androidx.compose.foundation.layout.Box
+import androidx.compose.foundation.layout.BoxWithConstraints
+import androidx.compose.foundation.layout.WindowInsets
+import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.padding
+import androidx.compose.foundation.layout.statusBars
+import androidx.compose.foundation.layout.windowInsetsPadding
+import androidx.compose.foundation.pager.HorizontalPager
+import androidx.compose.foundation.pager.rememberPagerState
+import androidx.compose.runtime.Composable
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.rememberCoroutineScope
+import androidx.compose.ui.Alignment
+import androidx.compose.ui.Modifier
+import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.unit.dp
+import androidx.compose.ui.util.lerp
+import androidx.core.view.WindowCompat
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
+import com.example.data.LauncherTab
+import com.example.ui.LauncherViewModel
+import com.example.ui.components.AppActionSheet
+import com.example.ui.components.FloatingDockBar
+import com.example.ui.components.LaunchBurstOverlay
+import com.example.ui.components.SpatialBackground
+import com.example.ui.components.SpotlightOverlay
+import com.example.ui.screens.AppDrawerScreen
+import com.example.ui.screens.DesktopScreen
+import com.example.ui.screens.StudioScreen
+import com.example.ui.screens.TelemetryScreen
+import com.example.ui.theme.MyApplicationTheme
+import kotlinx.coroutines.launch
+import kotlin.math.absoluteValue
+
+class MainActivity : ComponentActivity() {
+
+    private val viewModel: LauncherViewModel by viewModels()
+
+    override fun onCreate(savedInstanceState: Bundle?) {
+        super.onCreate(savedInstanceState)
+        enableEdgeToEdge()
+        WindowCompat.getInsetsController(window, window.decorView).apply {
+            isAppearanceLightStatusBars = false
+            isAppearanceLightNavigationBars = false
+        }
+
+        setContent {
+            MyApplicationTheme {
+                NovaDeskApp(viewModel = viewModel)
+            }
+        }
+    }
+
+    override fun onResume() {
+        super.onResume()
+        viewModel.refreshStatusOnResume()
+        viewModel.startSensors()
+    }
+
+    override fun onPause() {
+        super.onPause()
+        viewModel.stopSensors()
+    }
+
+    override fun onNewIntent(intent: Intent) {
+        super.onNewIntent(intent)
+        if (intent.hasCategory(Intent.CATEGORY_HOME)) {
+            viewModel.closeSpotlight()
+            viewModel.dismissAppSheet()
+            viewModel.selectTab(LauncherTab.DESKTOP)
+        }
+    }
+}
+
+@Composable
+private fun NovaDeskApp(viewModel: LauncherViewModel) {
+    val state by viewModel.uiState.collectAsStateWithLifecycle()
+    val tilt by viewModel.tiltOffset.collectAsStateWithLifecycle()
+    val scope = rememberCoroutineScope()
+
+    val pagerState = rememberPagerState(
+        initialPage = state.activeTab.index,
+        pageCount = { LauncherTab.entries.size },
+    )
+
+    val defaultRoleLauncher = rememberLauncherForActivityResult(
+        contract = ActivityResultContracts.StartActivityForResult(),
+    ) {
+        viewModel.refreshStatusOnResume()
+    }
+
+    val requestDefaultLauncher = {
+        try {
+            val intent = viewModel.telemetryRepo.getRequestDefaultLauncherIntent()
+            defaultRoleLauncher.launch(intent)
+        } catch (_: Exception) {
+            viewModel.telemetryRepo.openHomeSettingsFallback()
+        }
+    }
+
+    // Keep pager synchronized with ViewModel tab selection
+    LaunchedEffect(state.activeTab) {
+        if (pagerState.currentPage != state.activeTab.index) {
+            pagerState.animateScrollToPage(state.activeTab.index)
+        }
+    }
+    LaunchedEffect(pagerState.currentPage) {
+        val tab = LauncherTab.entries.getOrElse(pagerState.currentPage) { LauncherTab.DESKTOP }
+        if (state.activeTab != tab) {
+            viewModel.selectTab(tab)
+        }
+    }
+
+    // Return smoothly to Desktop on Back from secondary pages when running as launcher/app
+    BackHandler(enabled = !state.isSpotlightOpen && state.selectedAppForSheet == null && pagerState.currentPage != 0) {
+        scope.launch { pagerState.animateScrollToPage(0) }
+    }
+
+    BoxWithConstraints(modifier = Modifier.fillMaxSize()) {
+        val isCompact = maxWidth < 620.dp
+        val wallpaper = state.preferences.wallpaper
+
+        // Continuous animated cosmic wallpaper + particles + tilt parallax behind everything
+        SpatialBackground(
+            wallpaper = wallpaper,
+            motionProfile = state.preferences.motionProfile,
+            showParticles = state.preferences.showParticles,
+            tiltOffset = tilt,
+            enableTiltParallax = state.preferences.enableTiltParallax,
+        )
+
+        // Spatial 3D depth-parallax workspace pager
+        HorizontalPager(
+            state = pagerState,
+            modifier = Modifier
+                .fillMaxSize()
+                .windowInsetsPadding(WindowInsets.statusBars),
+            beyondViewportPageCount = 1,
+        ) { page ->
+            val pageOffset = ((pagerState.currentPage - page) + pagerState.currentPageOffsetFraction)
+            val absOffset = pageOffset.absoluteValue.coerceIn(0f, 1f)
+            Box(
+                modifier = Modifier
+                    .fillMaxSize()
+                    .graphicsLayer {
+                        val scale = lerp(1f, 0.90f, absOffset)
+                        scaleX = scale
+                        scaleY = scale
+                        alpha = lerp(1f, 0.45f, absOffset)
+                        rotationY = pageOffset * -9f
+                        cameraDistance = 16f * density
+                        translationX = pageOffset * 28f
+                    },
+            ) {
+                when (LauncherTab.entries.getOrElse(page) { LauncherTab.DESKTOP }) {
+                    LauncherTab.DESKTOP -> DesktopScreen(
+                        state = state,
+                        onRequestDefaultLauncher = requestDefaultLauncher,
+                        onOpenSpotlight = viewModel::openSpotlight,
+                        onNavigateTab = { tab -> scope.launch { pagerState.animateScrollToPage(tab.index) } },
+                        onLaunchApp = viewModel::launchAppWithAnimation,
+                        onInspectApp = viewModel::openAppSheet,
+                    )
+                    LauncherTab.APPS -> AppDrawerScreen(
+                        state = state,
+                        onSearchChange = viewModel::updateDrawerSearch,
+                        onSelectCategory = viewModel::selectCategory,
+                        onSelectSort = viewModel::selectSortOrder,
+                        onLaunchApp = viewModel::launchAppWithAnimation,
+                        onInspectApp = viewModel::openAppSheet,
+                    )
+                    LauncherTab.STATS -> TelemetryScreen(
+                        state = state,
+                        onOpenUsageAccess = { viewModel.telemetryRepo.openUsageAccessSettings() },
+                        onLaunchApp = viewModel::launchAppWithAnimation,
+                    )
+                    LauncherTab.STUDIO -> StudioScreen(
+                        state = state,
+                        onRequestDefaultLauncher = requestDefaultLauncher,
+                        onOpenHomeSettings = { viewModel.telemetryRepo.openHomeSettingsFallback() },
+                        onOpenUsageAccess = { viewModel.telemetryRepo.openUsageAccessSettings() },
+                        onRefreshApps = viewModel::refreshAppsAndStatus,
+                        onSelectWallpaper = viewModel::setWallpaper,
+                        onSelectMotion = viewModel::setMotionProfile,
+                        onToggle24Hour = viewModel::set24HourClock,
+                        onToggleParticles = viewModel::setShowParticles,
+                        onToggleTilt = viewModel::setTiltParallax,
+                        onSetGridOffset = viewModel::setGridColumnsOffset,
+                    )
+                }
+            }
+        }
+
+        // Magnetic Floating Dock Bar pinned to bottom safe area
+        FloatingDockBar(
+            activeTab = state.activeTab,
+            dockedApps = state.dockedApps,
+            isCompact = isCompact,
+            accentColor = wallpaper.primaryGlow,
+            onSelectTab = { tab -> scope.launch { pagerState.animateScrollToPage(tab.index) } },
+            onOpenSpotlight = viewModel::openSpotlight,
+            onLaunchApp = viewModel::launchAppWithAnimation,
+            onInspectApp = viewModel::openAppSheet,
+            modifier = Modifier.align(Alignment.BottomCenter),
+        )
+
+        // Morphing Spotlight Command Palette Overlay
+        SpotlightOverlay(
+            visible = state.isSpotlightOpen,
+            query = state.spotlightQuery,
+            apps = state.apps,
+            commands = viewModel.spotlightCommands,
+            accentColor = wallpaper.primaryGlow,
+            onQueryChange = viewModel::updateSpotlightQuery,
+            onDismiss = viewModel::closeSpotlight,
+            onLaunchApp = viewModel::launchAppWithAnimation,
+            onInspectApp = viewModel::openAppSheet,
+            onRunCommand = { cmd -> viewModel.runSpotlightCommand(cmd.id, requestDefaultLauncher) },
+        )
+
+        // Long-press app inspector bottom sheet
+        AppActionSheet(
+            app = state.selectedAppForSheet,
+            onDismiss = viewModel::dismissAppSheet,
+            onLaunch = viewModel::launchAppWithAnimation,
+            onToggleDock = viewModel::toggleDock,
+            onToggleFavorite = viewModel::toggleFavorite,
+            onOpenInfo = viewModel::openAppInfo,
+        )
+
+        // Full-screen kinetic warp ring animation when launching any app
+        LaunchBurstOverlay(event = state.launchBurst)
+    }
+}
