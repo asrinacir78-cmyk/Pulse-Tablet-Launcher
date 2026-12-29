@@ -51,6 +51,7 @@ data class LauncherUiState(
     val spotlightQuery: String = "",
     val selectedAppForSheet: AppItem? = null,
     val launchBurst: LaunchBurstEvent? = null,
+    val showBootHud: Boolean = true,
 ) {
     val dockedApps: List<AppItem>
         get() {
@@ -134,6 +135,8 @@ class LauncherViewModel(application: Application) : AndroidViewModel(application
         SpotlightCommand("cmd_stats", "Canlı İstatistik Merkezi", "Detaylı sistem telemetrisine geç", CyberCyan),
     )
 
+    private var hasHandledInitialBootPref = false
+
     init {
         viewModelScope.launch {
             prefsRepo.preferencesFlow.collect { prefs ->
@@ -142,10 +145,17 @@ class LauncherViewModel(application: Application) : AndroidViewModel(application
                 if (isAppVisible && prefs.enableTiltParallax) {
                     tiltMonitor.start()
                 }
+                val shouldShowInitialBoot = if (!hasHandledInitialBootPref) {
+                    hasHandledInitialBootPref = true
+                    prefs.bootHudEnabled
+                } else {
+                    _uiState.value.showBootHud
+                }
                 _uiState.update { state ->
                     state.copy(
                         preferences = prefs,
                         apps = enrichApps(rawApps, prefs, usageByPkg),
+                        showBootHud = shouldShowInitialBoot,
                     )
                 }
             }
@@ -154,10 +164,11 @@ class LauncherViewModel(application: Application) : AndroidViewModel(application
         // Load installed apps & status
         refreshAppsAndStatus()
 
-        // Lightweight clock & telemetry loop — pauses automatically when backgrounded or off stats screens
+        // Lightweight clock & telemetry loop — waits for Boot HUD / initial frame before ticking
         viewModelScope.launch {
+            delay(450L)
             while (true) {
-                if (isAppVisible) {
+                if (isAppVisible && !_uiState.value.showBootHud) {
                     val tab = _uiState.value.activeTab
                     if (tab == LauncherTab.DESKTOP || tab == LauncherTab.STATS) {
                         sampleTelemetryAndClock()
@@ -415,6 +426,18 @@ class LauncherViewModel(application: Application) : AndroidViewModel(application
 
     fun setTiltParallax(enabled: Boolean) {
         viewModelScope.launch { prefsRepo.setTiltParallax(enabled) }
+    }
+
+    fun setBootHudEnabled(enabled: Boolean) {
+        viewModelScope.launch { prefsRepo.setBootHudEnabled(enabled) }
+    }
+
+    fun dismissBootHud() {
+        _uiState.update { it.copy(showBootHud = false) }
+    }
+
+    fun replayBootHud() {
+        _uiState.update { it.copy(showBootHud = true) }
     }
 
     fun setGridColumnsOffset(offset: Int) {

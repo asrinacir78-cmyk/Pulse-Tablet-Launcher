@@ -477,6 +477,7 @@ private fun LivePulseGaugeCard(
                     secondaryAccent = CyberCyan,
                     sizeDp = 96.dp,
                     showLiquidWave = true,
+                    isCharging = t.isCharging,
                 )
             }
         }

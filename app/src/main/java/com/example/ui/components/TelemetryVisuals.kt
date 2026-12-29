@@ -2,14 +2,13 @@ package com.example.ui.components
 
 import androidx.compose.animation.AnimatedContent
 import androidx.compose.animation.SizeTransform
+import androidx.compose.animation.core.FastOutSlowInEasing
 import androidx.compose.animation.core.LinearEasing
 import androidx.compose.animation.core.RepeatMode
-import androidx.compose.animation.core.Spring
 import androidx.compose.animation.core.animateFloat
 import androidx.compose.animation.core.animateFloatAsState
 import androidx.compose.animation.core.infiniteRepeatable
 import androidx.compose.animation.core.rememberInfiniteTransition
-import androidx.compose.animation.core.spring
 import androidx.compose.animation.core.tween
 import androidx.compose.animation.fadeIn
 import androidx.compose.animation.fadeOut
@@ -24,6 +23,7 @@ import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.fillMaxHeight
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
@@ -43,14 +43,14 @@ import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.geometry.Offset
-import androidx.compose.ui.geometry.Rect
 import androidx.compose.ui.geometry.Size
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.Path
+import androidx.compose.ui.graphics.PointMode
 import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.drawscope.Stroke
-import androidx.compose.ui.graphics.drawscope.clipPath
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Dp
@@ -63,7 +63,6 @@ import com.example.ui.theme.SpaceGroteskFontFamily
 import com.example.ui.theme.TextPrimary
 import com.example.ui.theme.TextSecondary
 import com.example.ui.theme.TextTertiary
-import kotlin.math.PI
 import kotlin.math.cos
 import kotlin.math.sin
 
@@ -85,9 +84,11 @@ fun HeroClockWidget(
         Formatters.formatGreeting(nowMillis)
     }
     val secValue = sec.toIntOrNull() ?: 0
+    val targetSweep = (secValue / 60f) * 360f
+    // Snap cleanly at 0 so the arc never rewinds backwards 360 degrees
     val secSweep by animateFloatAsState(
-        targetValue = (secValue / 60f) * 360f,
-        animationSpec = spring(dampingRatio = 0.78f, stiffness = Spring.StiffnessLow),
+        targetValue = targetSweep,
+        animationSpec = if (secValue == 0) tween(0) else tween(180, easing = FastOutSlowInEasing),
         label = "sec_sweep",
     )
     val arcBrush = remember(accentColor, secondaryAccent) {
@@ -98,7 +99,6 @@ fun HeroClockWidget(
         modifier = modifier,
         verticalAlignment = Alignment.CenterVertically,
     ) {
-        // Orbital seconds ring (no infinite animation loop — updates smoothly on clock ticks)
         Box(
             modifier = Modifier.size(64.dp),
             contentAlignment = Alignment.Center,
@@ -189,9 +189,7 @@ private fun AnimatedClockDigits(value: String, color: Color) {
     AnimatedContent(
         targetState = value,
         transitionSpec = {
-            (slideInVertically(
-                animationSpec = spring(dampingRatio = 0.68f, stiffness = Spring.StiffnessMediumLow),
-            ) { it / 2 } + fadeIn(tween(180)))
+            (slideInVertically(tween(200, easing = FastOutSlowInEasing)) { it / 2 } + fadeIn(tween(180)))
                 .togetherWith(
                     slideOutVertically(tween(160)) { -it / 2 } + fadeOut(tween(120)),
                 )
@@ -211,6 +209,10 @@ private fun AnimatedClockDigits(value: String, color: Color) {
     }
 }
 
+/**
+ * Hardware-accelerated arc gauge with ZERO Canvas.clipPath() software mask fallback.
+ * Optional liquid fill uses a native CircleShape clip + gentle GPU-composited breathing translation.
+ */
 @Composable
 fun LiquidArcGauge(
     label: String,
@@ -221,43 +223,36 @@ fun LiquidArcGauge(
     secondaryAccent: Color = accentColor,
     sizeDp: Dp = 104.dp,
     showLiquidWave: Boolean = false,
+    isCharging: Boolean = false,
     modifier: Modifier = Modifier,
 ) {
     val animatedProgress by animateFloatAsState(
         targetValue = progress.coerceIn(0f, 1f),
-        animationSpec = spring(dampingRatio = 0.72f, stiffness = Spring.StiffnessLow),
+        animationSpec = tween(durationMillis = 360, easing = FastOutSlowInEasing),
         label = "gauge_progress",
     )
-    // Only allocate an infinite transition when the liquid wave is actually shown!
-    val wavePhase = if (showLiquidWave) {
-        val infinite = rememberInfiniteTransition(label = "liquid_wave")
-        val phase by infinite.animateFloat(
-            initialValue = 0f,
-            targetValue = (2 * PI).toFloat(),
-            animationSpec = infiniteRepeatable(
-                animation = tween(3600, easing = LinearEasing),
-                repeatMode = RepeatMode.Restart,
-            ),
-            label = "wave_phase",
-        )
-        phase
-    } else {
-        0f
-    }
 
     val arcBrush = remember(accentColor, secondaryAccent) {
         Brush.sweepGradient(listOf(accentColor, secondaryAccent, accentColor))
     }
-    val waveBrush = remember(accentColor, secondaryAccent) {
+    val fillBrush = remember(accentColor, secondaryAccent) {
         Brush.verticalGradient(
             colors = listOf(
-                accentColor.copy(alpha = 0.38f),
-                secondaryAccent.copy(alpha = 0.14f),
+                accentColor.copy(alpha = 0.28f),
+                secondaryAccent.copy(alpha = 0.10f),
             ),
         )
     }
-    val wavePath = remember { Path() }
-    val clipCircle = remember { Path() }
+
+    // Pre-allocated seeds & point buffer for rising charging sparks (#156)
+    val sparkSeeds = remember {
+        floatArrayOf(
+            0.08f, 0.21f, 0.34f, 0.47f, 0.59f,
+            0.71f, 0.83f, 0.94f, 0.16f, 0.64f,
+        )
+    }
+    val sparkBuffer = remember { ArrayList<Offset>(10) }
+    val brightSparkBuffer = remember { ArrayList<Offset>(10) }
 
     Column(
         modifier = modifier,
@@ -267,38 +262,68 @@ fun LiquidArcGauge(
             modifier = Modifier.size(sizeDp),
             contentAlignment = Alignment.Center,
         ) {
+            if (showLiquidWave) {
+                val infinite = rememberInfiniteTransition(label = "battery_breath")
+                val breath by infinite.animateFloat(
+                    initialValue = 0f,
+                    targetValue = 1f,
+                    animationSpec = infiniteRepeatable(
+                        animation = tween(2800, easing = LinearEasing),
+                        repeatMode = RepeatMode.Reverse,
+                    ),
+                    label = "breath",
+                )
+                Box(
+                    modifier = Modifier
+                        .size(sizeDp - 18.dp)
+                        .clip(CircleShape),
+                    contentAlignment = Alignment.BottomCenter,
+                ) {
+                    Box(
+                        modifier = Modifier
+                            .fillMaxWidth()
+                            .fillMaxHeight(animatedProgress.coerceIn(0.08f, 1f))
+                            .graphicsLayer {
+                                alpha = 0.72f + 0.28f * breath
+                                translationY = (breath - 0.5f) * 6f
+                            }
+                            .background(fillBrush),
+                    )
+                }
+            }
+
+            // Rising charging energy sparks — single batched GPU drawPoints, active ONLY when charging
+            val sparkProgress = if (isCharging) {
+                val chargeAnim = rememberInfiniteTransition(label = "charging_sparks")
+                val t by chargeAnim.animateFloat(
+                    initialValue = 0f,
+                    targetValue = 1f,
+                    animationSpec = infiniteRepeatable(
+                        animation = tween(1900, easing = LinearEasing),
+                        repeatMode = RepeatMode.Restart,
+                    ),
+                    label = "spark_phase",
+                )
+                t
+            } else {
+                0f
+            }
+
             Canvas(modifier = Modifier.fillMaxSize()) {
                 val strokeW = 7.dp.toPx()
                 val pad = strokeW * 1.15f
                 val arcSize = Size(size.width - pad * 2, size.height - pad * 2)
-                val innerRadius = (arcSize.minDimension / 2f) - strokeW * 0.9f
+                val ringRadius = arcSize.minDimension / 2f
 
-                if (showLiquidWave && innerRadius > 10f) {
-                    clipCircle.reset()
-                    clipCircle.addOval(
-                        Rect(
-                            center.x - innerRadius,
-                            center.y - innerRadius,
-                            center.x + innerRadius,
-                            center.y + innerRadius,
-                        ),
+                // Soft charging energy halo around the battery ring
+                if (isCharging) {
+                    val pulseAlpha = 0.14f + 0.16f * sin(sparkProgress * 2.0 * Math.PI).toFloat().coerceAtLeast(0f)
+                    drawCircle(
+                        color = accentColor.copy(alpha = pulseAlpha),
+                        radius = ringRadius + 4.dp.toPx(),
+                        center = center,
+                        style = Stroke(width = 3.dp.toPx()),
                     )
-                    clipPath(clipCircle) {
-                        val waterTop = center.y + innerRadius - (animatedProgress * innerRadius * 2f)
-                        wavePath.reset()
-                        wavePath.moveTo(center.x - innerRadius, center.y + innerRadius)
-                        val steps = 16
-                        val amp = 3.5.dp.toPx()
-                        for (i in 0..steps) {
-                            val fx = i.toFloat() / steps
-                            val x = (center.x - innerRadius) + fx * innerRadius * 2f
-                            val y = waterTop + sin(fx * 2f * PI + wavePhase).toFloat() * amp
-                            wavePath.lineTo(x, y)
-                        }
-                        wavePath.lineTo(center.x + innerRadius, center.y + innerRadius)
-                        wavePath.close()
-                        drawPath(path = wavePath, brush = waveBrush)
-                    }
                 }
 
                 drawArc(
@@ -322,13 +347,51 @@ fun LiquidArcGauge(
                 )
 
                 val tipRad = Math.toRadians((135f + sweep).toDouble())
-                val r = arcSize.minDimension / 2f
                 val tip = Offset(
-                    center.x + (r * cos(tipRad)).toFloat(),
-                    center.y + (r * sin(tipRad)).toFloat(),
+                    center.x + (ringRadius * cos(tipRad)).toFloat(),
+                    center.y + (ringRadius * sin(tipRad)).toFloat(),
                 )
                 drawCircle(color = accentColor.copy(alpha = 0.35f), radius = 6.dp.toPx(), center = tip)
                 drawCircle(color = Color.White, radius = 2.8.dp.toPx(), center = tip)
+
+                if (isCharging) {
+                    sparkBuffer.clear()
+                    brightSparkBuffer.clear()
+                    val halfSpan = ringRadius * 0.96f
+                    val travelH = size.height * 0.92f
+                    val baseY = size.height * 0.94f
+                    for (i in sparkSeeds.indices) {
+                        val seed = sparkSeeds[i]
+                        val life = (sparkProgress + seed) % 1f
+                        val spread = (seed - 0.5f) * 2f
+                        // Gently sway outward around the ring contour as sparks rise
+                        val sway = sin((life * 2.5 + seed * 6.0) * Math.PI).toFloat() * 4.dp.toPx()
+                        val x = center.x + spread * halfSpan + sway
+                        val y = baseY - life * travelH
+                        val pt = Offset(x, y)
+                        if (i % 2 == 0) {
+                            sparkBuffer.add(pt)
+                        } else {
+                            brightSparkBuffer.add(pt)
+                        }
+                    }
+                    // Two lightweight batched drawPoints calls for layered depth
+                    val glowAlpha = 0.45f + 0.35f * sin(sparkProgress * Math.PI).toFloat()
+                    drawPoints(
+                        points = sparkBuffer,
+                        pointMode = PointMode.Points,
+                        color = accentColor.copy(alpha = glowAlpha),
+                        strokeWidth = 5.5.dp.toPx(),
+                        cap = StrokeCap.Round,
+                    )
+                    drawPoints(
+                        points = brightSparkBuffer,
+                        pointMode = PointMode.Points,
+                        color = Color.White.copy(alpha = 0.72f),
+                        strokeWidth = 3.2.dp.toPx(),
+                        cap = StrokeCap.Round,
+                    )
+                }
             }
 
             Column(horizontalAlignment = Alignment.CenterHorizontally) {
@@ -341,7 +404,7 @@ fun LiquidArcGauge(
                     color = TextPrimary,
                 )
                 Text(
-                    text = label,
+                    text = if (isCharging) "⚡ $label" else label,
                     style = MaterialTheme.typography.labelSmall,
                     color = accentColor,
                 )

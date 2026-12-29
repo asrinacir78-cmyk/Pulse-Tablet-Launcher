@@ -18,6 +18,8 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Brush
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.PointMode
+import androidx.compose.ui.graphics.StrokeCap
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.platform.LocalInspectionMode
@@ -29,38 +31,33 @@ import com.example.data.WallpaperTheme
 import com.example.ui.theme.VoidBlack
 import kotlinx.coroutines.flow.StateFlow
 import kotlin.math.PI
+import kotlin.math.floor
 import kotlin.math.sin
 import kotlin.random.Random
 
-private data class StarParticle(
+private data class StarPoint(
     val xFraction: Float,
     val yFraction: Float,
-    val radiusPx: Float,
     val speed: Float,
     val phase: Float,
     val depth: Float,
-    val colorIndex: Int,
 )
 
 /**
- * GPU-friendly cosmic wallpaper backdrop:
- * - Reads tiltFlow strictly inside this leaf composable so sensor events NEVER recompose screens or icons.
- * - Eliminates per-frame radialGradient allocations (massive GPU overdraw & GC savings).
+ * Ultra-lightweight GPU wallpaper backdrop:
+ * - Static full-bleed wallpaper stays un-recomposed while tilt parallax updates solely via graphicsLayer.
+ * - Particles draw in a single batched GPU drawPoints() call and pause cleanly during active pager drags.
  */
 @Composable
 fun SpatialBackground(
     wallpaper: WallpaperTheme,
     motionProfile: MotionProfile,
     showParticles: Boolean,
+    pauseAnimations: Boolean,
     tiltFlow: StateFlow<Offset>,
     enableTiltParallax: Boolean,
     modifier: Modifier = Modifier,
 ) {
-    val tilt by tiltFlow.collectAsStateWithLifecycle()
-    val effectiveTiltX = if (enableTiltParallax) tilt.x else 0f
-    val effectiveTiltY = if (enableTiltParallax) tilt.y else 0f
-
-    val speedScale = motionProfile.speedMultiplier
     val scrimBrush = remember {
         Brush.verticalGradient(
             colors = listOf(
@@ -72,103 +69,127 @@ fun SpatialBackground(
     }
 
     Box(modifier = modifier.fillMaxSize().background(VoidBlack)) {
-        // Wallpaper crossfade with lightweight GPU translation parallax (no extra layout pass)
-        Crossfade(
-            targetState = wallpaper,
-            animationSpec = tween(durationMillis = 550),
-            label = "wallpaper_fade",
-        ) { target ->
-            val previewPainter = if (LocalInspectionMode.current) {
-                painterResource(target.drawableRes)
-            } else {
-                null
+        TiltParallaxLayer(
+            tiltFlow = tiltFlow,
+            enabled = enableTiltParallax,
+            strengthX = 18f,
+            strengthY = 14f,
+        ) {
+            Crossfade(
+                targetState = wallpaper,
+                animationSpec = tween(durationMillis = 480),
+                label = "wallpaper_fade",
+            ) { target ->
+                val previewPainter = if (LocalInspectionMode.current) {
+                    painterResource(target.drawableRes)
+                } else {
+                    null
+                }
+                AsyncImage(
+                    model = target.drawableRes,
+                    contentDescription = null,
+                    placeholder = previewPainter,
+                    error = previewPainter,
+                    contentScale = ContentScale.Crop,
+                    modifier = Modifier
+                        .fillMaxSize()
+                        .graphicsLayer {
+                            scaleX = 1.07f
+                            scaleY = 1.07f
+                        },
+                )
             }
-            AsyncImage(
-                model = target.drawableRes,
-                contentDescription = null,
-                placeholder = previewPainter,
-                error = previewPainter,
-                contentScale = ContentScale.Crop,
-                modifier = Modifier
-                    .fillMaxSize()
-                    .graphicsLayer {
-                        scaleX = 1.08f
-                        scaleY = 1.08f
-                        translationX = effectiveTiltX * 22f
-                        translationY = effectiveTiltY * 18f
-                    },
-            )
         }
 
-        // Static cached scrim — zero per-frame shader allocations
         Box(
             modifier = Modifier
                 .fillMaxSize()
                 .background(scrimBrush),
         )
 
-        // Single lightweight particle canvas ONLY when particles are enabled
-        if (showParticles) {
-            val particleCount = if (motionProfile == MotionProfile.CALM) 16 else 26
-            val particles = remember(particleCount) {
+        if (showParticles && !pauseAnimations) {
+            val count = if (motionProfile == MotionProfile.CALM) 12 else 22
+            val stars = remember(count) {
                 val rng = Random(42)
-                List(particleCount) {
-                    StarParticle(
+                List(count) {
+                    StarPoint(
                         xFraction = rng.nextFloat(),
                         yFraction = rng.nextFloat(),
-                        radiusPx = 1.5f + rng.nextFloat() * 2.6f,
-                        speed = 0.01f + rng.nextFloat() * 0.025f,
+                        speed = 0.01f + rng.nextFloat() * 0.02f,
                         phase = rng.nextFloat() * (2 * PI).toFloat(),
-                        depth = 0.4f + rng.nextFloat() * 0.7f,
-                        colorIndex = rng.nextInt(3),
+                        depth = 0.5f + rng.nextFloat() * 0.6f,
                     )
                 }
             }
-            val pColors = remember(wallpaper) {
-                listOf(Color.White, wallpaper.primaryGlow, wallpaper.secondaryGlow)
-            }
-
-            val infinite = rememberInfiniteTransition(label = "cosmic_particles")
+            val ptsBuffer = remember(count) { ArrayList<Offset>(count) }
+            val speedScale = motionProfile.speedMultiplier
+            val infinite = rememberInfiniteTransition(label = "stars")
             val driftPhase by infinite.animateFloat(
                 initialValue = 0f,
                 targetValue = (2 * PI).toFloat(),
                 animationSpec = infiniteRepeatable(
                     animation = tween(
-                        durationMillis = (32000f / speedScale).toInt().coerceAtLeast(14000),
+                        durationMillis = (34000f / speedScale).toInt().coerceAtLeast(16000),
                         easing = LinearEasing,
                     ),
                     repeatMode = RepeatMode.Restart,
                 ),
-                label = "drift_phase",
+                label = "drift",
             )
 
-            Canvas(
-                modifier = Modifier
-                    .fillMaxSize()
-                    .graphicsLayer {
-                        translationX = effectiveTiltX * 28f
-                        translationY = effectiveTiltY * 20f
-                    },
+            TiltParallaxLayer(
+                tiltFlow = tiltFlow,
+                enabled = enableTiltParallax,
+                strengthX = 24f,
+                strengthY = 16f,
             ) {
-                val w = size.width
-                val h = size.height
-                val twoPi = (2 * PI).toFloat()
-
-                for (i in particles.indices) {
-                    val p = particles[i]
-                    val driftX = sin(driftPhase + p.phase) * 18f * p.depth
-                    val rawY = p.yFraction - (driftPhase / twoPi) * p.speed * 8f
-                    val driftY = rawY - kotlin.math.floor(rawY)
-                    val px = p.xFraction * w + driftX
-                    val py = driftY * h
-                    val twinkle = 0.35f + 0.55f * (0.5f + 0.5f * sin(driftPhase * 2f + p.phase))
-                    drawCircle(
-                        color = pColors[p.colorIndex].copy(alpha = twinkle * 0.62f),
-                        radius = p.radiusPx,
-                        center = Offset(px, py),
+                Canvas(modifier = Modifier.fillMaxSize()) {
+                    val w = size.width
+                    val h = size.height
+                    val twoPi = (2 * PI).toFloat()
+                    ptsBuffer.clear()
+                    for (i in stars.indices) {
+                        val s = stars[i]
+                        val dx = sin(driftPhase + s.phase) * 14f * s.depth
+                        val rawY = s.yFraction - (driftPhase / twoPi) * s.speed * 7f
+                        val dy = rawY - floor(rawY)
+                        ptsBuffer.add(Offset(s.xFraction * w + dx, dy * h))
+                    }
+                    // Single batched GPU call!
+                    drawPoints(
+                        points = ptsBuffer,
+                        pointMode = PointMode.Points,
+                        color = wallpaper.primaryGlow.copy(alpha = 0.45f),
+                        strokeWidth = 4.2f,
+                        cap = StrokeCap.Round,
                     )
                 }
             }
         }
+    }
+}
+
+@Composable
+private fun TiltParallaxLayer(
+    tiltFlow: StateFlow<Offset>,
+    enabled: Boolean,
+    strengthX: Float,
+    strengthY: Float,
+    content: @Composable () -> Unit,
+) {
+    if (!enabled) {
+        Box(modifier = Modifier.fillMaxSize()) { content() }
+        return
+    }
+    val tilt by tiltFlow.collectAsStateWithLifecycle()
+    Box(
+        modifier = Modifier
+            .fillMaxSize()
+            .graphicsLayer {
+                translationX = tilt.x * strengthX
+                translationY = tilt.y * strengthY
+            },
+    ) {
+        content()
     }
 }

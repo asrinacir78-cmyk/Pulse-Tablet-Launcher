@@ -112,28 +112,23 @@ fun StaggeredEntrance(
     index: Int,
     bounceFactor: Float = 0.65f,
     modifier: Modifier = Modifier,
-    offsetY: Dp = 26.dp,
+    offsetY: Dp = 14.dp,
     content: @Composable () -> Unit,
 ) {
     val progress = remember { Animatable(0f) }
     LaunchedEffect(Unit) {
-        delay((index.coerceAtMost(14) * 38L))
+        val waitMs = (index.coerceAtMost(6) * 18L)
+        if (waitMs > 0L) delay(waitMs)
         progress.animateTo(
             targetValue = 1f,
-            animationSpec = spring(
-                dampingRatio = bounceFactor.coerceIn(0.45f, 0.95f),
-                stiffness = Spring.StiffnessMediumLow,
-            ),
+            animationSpec = tween(durationMillis = 200, easing = FastOutSlowInEasing),
         )
     }
     Box(
         modifier = modifier.graphicsLayer {
             val p = progress.value
-            alpha = p.coerceIn(0f, 1f)
+            alpha = p
             translationY = (1f - p) * offsetY.toPx()
-            val s = 0.92f + 0.08f * p
-            scaleX = s
-            scaleY = s
         },
     ) {
         content()

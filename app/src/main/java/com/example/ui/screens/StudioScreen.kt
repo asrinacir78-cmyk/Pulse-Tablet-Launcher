@@ -71,6 +71,8 @@ fun StudioScreen(
     onToggle24Hour: (Boolean) -> Unit,
     onToggleParticles: (Boolean) -> Unit,
     onToggleTilt: (Boolean) -> Unit,
+    onToggleBootHud: (Boolean) -> Unit,
+    onReplayBootHud: () -> Unit,
     onSetGridOffset: (Int) -> Unit,
     modifier: Modifier = Modifier,
 ) {
@@ -480,12 +482,33 @@ fun StudioScreen(
                             )
                             ToggleRow(
                                 title = "Sensör Paralaks Eğimi",
-                                subtitle = "Tableti eğdikçe arka plan ve yıldızlar derinlik kazansın",
+                                subtitle = "Tableti eğdikçe arka plan derinlik kazansın",
                                 checked = prefs.enableTiltParallax,
                                 accent = accent,
                                 testTag = "toggle_tilt",
                                 onCheckedChange = onToggleTilt,
                             )
+                            ToggleRow(
+                                title = "Sinematik Boot HUD Açılışı",
+                                subtitle = "NovaDesk açılışında tarama çizgili enerji halkası göster",
+                                checked = prefs.bootHudEnabled,
+                                accent = accent,
+                                testTag = "toggle_boot_hud",
+                                onCheckedChange = onToggleBootHud,
+                            )
+                            Spacer(modifier = Modifier.height(6.dp))
+                            OutlinedButton(
+                                onClick = onReplayBootHud,
+                                shape = RoundedCornerShape(14.dp),
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .height(48.dp)
+                                    .testTag("studio_replay_boot_hud_button"),
+                            ) {
+                                Icon(Icons.Rounded.AutoAwesome, contentDescription = null, modifier = Modifier.size(18.dp))
+                                Spacer(modifier = Modifier.width(8.dp))
+                                Text("Boot HUD'u Şimdi Oynat")
+                            }
                         }
                     }
                 }

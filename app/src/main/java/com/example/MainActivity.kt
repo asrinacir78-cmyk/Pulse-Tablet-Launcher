@@ -32,6 +32,7 @@ import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import com.example.data.LauncherTab
 import com.example.ui.LauncherViewModel
 import com.example.ui.components.AppActionSheet
+import com.example.ui.components.BootHudOverlay
 import com.example.ui.components.FloatingDockBar
 import com.example.ui.components.LaunchBurstOverlay
 import com.example.ui.components.SpatialBackground
@@ -131,11 +132,12 @@ private fun NovaDeskApp(viewModel: LauncherViewModel) {
         val isCompact = maxWidth < 620.dp
         val wallpaper = state.preferences.wallpaper
 
-        // Continuous animated cosmic wallpaper + particles + isolated tilt parallax behind everything
+        // Continuous animated cosmic wallpaper + batched particles (pauses during active swipes for silky FPS)
         SpatialBackground(
             wallpaper = wallpaper,
             motionProfile = state.preferences.motionProfile,
             showParticles = state.preferences.showParticles,
+            pauseAnimations = pagerState.isScrollInProgress || state.showBootHud,
             tiltFlow = viewModel.tiltOffset,
             enableTiltParallax = state.preferences.enableTiltParallax,
         )
@@ -193,6 +195,8 @@ private fun NovaDeskApp(viewModel: LauncherViewModel) {
                         onToggle24Hour = viewModel::set24HourClock,
                         onToggleParticles = viewModel::setShowParticles,
                         onToggleTilt = viewModel::setTiltParallax,
+                        onToggleBootHud = viewModel::setBootHudEnabled,
+                        onReplayBootHud = viewModel::replayBootHud,
                         onSetGridOffset = viewModel::setGridColumnsOffset,
                     )
                 }
@@ -238,5 +242,13 @@ private fun NovaDeskApp(viewModel: LauncherViewModel) {
 
         // Full-screen kinetic warp ring animation when launching any app
         LaunchBurstOverlay(event = state.launchBurst)
+
+        // Cinematic 60fps Boot HUD intro overlay (tap anywhere to skip)
+        BootHudOverlay(
+            visible = state.showBootHud,
+            accentColor = wallpaper.primaryGlow,
+            secondaryColor = wallpaper.secondaryGlow,
+            onFinished = viewModel::dismissBootHud,
+        )
     }
 }

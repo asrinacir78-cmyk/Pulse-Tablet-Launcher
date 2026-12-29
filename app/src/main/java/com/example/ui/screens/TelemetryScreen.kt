@@ -175,6 +175,7 @@ fun TelemetryScreen(
                                             secondaryAccent = CyberCyan,
                                             sizeDp = 108.dp,
                                             showLiquidWave = true,
+                                            isCharging = t.isCharging,
                                         )
                                         LiquidArcGauge(
                                             label = "İŞLEMCİ",
@@ -482,6 +483,7 @@ private fun GaugeRowItems(state: LauncherUiState) {
         secondaryAccent = CyberCyan,
         sizeDp = 120.dp,
         showLiquidWave = true,
+        isCharging = t.isCharging,
     )
     LiquidArcGauge(
         label = "İŞLEMCİ",

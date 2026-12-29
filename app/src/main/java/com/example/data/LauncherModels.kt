@@ -205,6 +205,7 @@ data class LauncherPreferences(
     val is24HourClock: Boolean = true,
     val showParticles: Boolean = true,
     val enableTiltParallax: Boolean = true,
+    val bootHudEnabled: Boolean = true,
     val gridColumnsOffset: Int = 0, // -1 compact, 0 balanced, +1 spacious
     val dockedPackages: List<String> = emptyList(),
     val favoritePackages: Set<String> = emptySet(),

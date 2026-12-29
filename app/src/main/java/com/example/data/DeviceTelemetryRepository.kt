@@ -69,6 +69,8 @@ class DeviceTelemetryRepository(private val context: Context) {
     private var cachedDensityDpi: Int = 0
     private var cachedRefreshRate: Float = 60f
     private var cachedThermalLabel: String = "Serin"
+    private var canReadMaxFreq: Boolean = true
+    private var canReadCurFreq: Boolean = true
     private val cachedCpuCores: Int = Runtime.getRuntime().availableProcessors().coerceAtLeast(1)
     private val cachedCpuAbi: String = Build.SUPPORTED_ABIS.firstOrNull() ?: "arm64-v8a"
     private val cachedModel: String = Build.MODEL.orEmpty()
@@ -368,8 +370,9 @@ class DeviceTelemetryRepository(private val context: Context) {
             }
             cachedBatteryTech = batteryIntent?.getStringExtra(BatteryManager.EXTRA_TECHNOLOGY).orEmpty().ifBlank { "Li-ion" }
 
-            if (cachedMaxFreqMhz == 0) {
-                cachedMaxFreqMhz = readCpuFreqMhz("/sys/devices/system/cpu/cpu0/cpufreq/cpuinfo_max_freq")
+            if (cachedMaxFreqMhz == 0 && canReadMaxFreq) {
+                val freq = readCpuFreqMhz("/sys/devices/system/cpu/cpu0/cpufreq/cpuinfo_max_freq")
+                if (freq > 0) cachedMaxFreqMhz = freq else canReadMaxFreq = false
             }
 
             cachedThermalLabel = if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.Q) {
@@ -396,7 +399,15 @@ class DeviceTelemetryRepository(private val context: Context) {
             cachedRefreshRate = display?.refreshRate ?: 60f
         }
 
-        val curFreqMhz = readCpuFreqMhz("/sys/devices/system/cpu/cpu0/cpufreq/scaling_cur_freq")
+        val curFreqMhz = if (canReadCurFreq) {
+            val freq = readCpuFreqMhz("/sys/devices/system/cpu/cpu0/cpufreq/scaling_cur_freq")
+            if (freq > 0) freq else {
+                canReadCurFreq = false
+                0
+            }
+        } else {
+            0
+        }
         val dtSec = ((nowMs - lastSampleTimeMs).coerceAtLeast(250L)) / 1000f
         val nowCpuMs = Process.getElapsedCpuTime()
         val cpuDeltaRatio = ((nowCpuMs - lastProcessCpuTimeMs).coerceAtLeast(0L) / (dtSec * 1000f * cachedCpuCores))
