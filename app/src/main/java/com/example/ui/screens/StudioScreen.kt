@@ -74,6 +74,7 @@ fun StudioScreen(
     onToggleParticles: (Boolean) -> Unit,
     onToggleTilt: (Boolean) -> Unit,
     onToggleBootHud: (Boolean) -> Unit,
+    onToggleDynamicIsland: (Boolean) -> Unit,
     onReplayBootHud: () -> Unit,
     onSetGridOffset: (Int) -> Unit,
     modifier: Modifier = Modifier,
@@ -84,7 +85,7 @@ fun StudioScreen(
     val bounce = prefs.motionProfile.bounceFactor
 
     BoxWithConstraints(modifier = modifier.fillMaxSize()) {
-        val isTabletWide = maxWidth >= 700.dp
+        val isTabletWide = maxWidth >= 640.dp
 
         LazyColumn(
             modifier = Modifier.fillMaxSize(),
@@ -486,6 +487,14 @@ fun StudioScreen(
                             modifier = Modifier.padding(20.dp),
                             verticalArrangement = Arrangement.spacedBy(6.dp),
                         ) {
+                            ToggleRow(
+                                title = "Dynamic Island (Her Zaman Üstte)",
+                                subtitle = "Müzik kontrolleri, şarj, ağ, CPU/RAM ve zamanlayıcı kapsülünü üstte göster",
+                                checked = prefs.dynamicIslandEnabled,
+                                accent = accent,
+                                testTag = "toggle_dynamic_island",
+                                onCheckedChange = onToggleDynamicIsland,
+                            )
                             ToggleRow(
                                 title = "24 Saat Formatı",
                                 subtitle = "Saat widget'ında 24 saatlik görünümü kullan",

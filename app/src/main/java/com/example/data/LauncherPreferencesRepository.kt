@@ -25,6 +25,7 @@ class LauncherPreferencesRepository(private val context: Context) {
         val PARTICLES = booleanPreferencesKey("show_particles")
         val TILT_PARALLAX = booleanPreferencesKey("enable_tilt_parallax")
         val BOOT_HUD = booleanPreferencesKey("boot_hud_enabled")
+        val DYNAMIC_ISLAND = booleanPreferencesKey("dynamic_island_enabled")
         val GRID_OFFSET = intPreferencesKey("grid_columns_offset")
         val DOCKED = stringPreferencesKey("docked_packages")
         val FAVORITES = stringPreferencesKey("favorite_packages")
@@ -61,6 +62,7 @@ class LauncherPreferencesRepository(private val context: Context) {
             showParticles = prefs[Keys.PARTICLES] ?: true,
             enableTiltParallax = prefs[Keys.TILT_PARALLAX] ?: true,
             bootHudEnabled = prefs[Keys.BOOT_HUD] ?: true,
+            dynamicIslandEnabled = prefs[Keys.DYNAMIC_ISLAND] ?: true,
             gridColumnsOffset = (prefs[Keys.GRID_OFFSET] ?: 0).coerceIn(-1, 1),
             dockedPackages = docked,
             favoritePackages = favorites,
@@ -91,6 +93,10 @@ class LauncherPreferencesRepository(private val context: Context) {
 
     suspend fun setBootHudEnabled(enabled: Boolean) {
         context.launcherDataStore.edit { it[Keys.BOOT_HUD] = enabled }
+    }
+
+    suspend fun setDynamicIslandEnabled(enabled: Boolean) {
+        context.launcherDataStore.edit { it[Keys.DYNAMIC_ISLAND] = enabled }
     }
 
     suspend fun setGridColumnsOffset(offset: Int) {

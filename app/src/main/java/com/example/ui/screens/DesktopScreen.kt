@@ -78,7 +78,7 @@ fun DesktopScreen(
     val t = state.telemetry
 
     BoxWithConstraints(modifier = modifier.fillMaxSize()) {
-        val isTabletWide = maxWidth >= 700.dp
+        val isTabletWide = maxWidth >= 640.dp
 
         LazyColumn(
             modifier = Modifier.fillMaxSize(),

@@ -10,10 +10,13 @@ import com.example.data.AppCategory
 import com.example.data.AppItem
 import com.example.data.AppSortOrder
 import com.example.data.DeviceTelemetryRepository
+import com.example.data.IslandMediaState
+import com.example.data.IslandTimerState
 import com.example.data.LaunchBurstEvent
 import com.example.data.LauncherPreferences
 import com.example.data.LauncherPreferencesRepository
 import com.example.data.LauncherTab
+import com.example.data.MediaPlaybackHelper
 import com.example.data.MotionProfile
 import com.example.data.SpotlightCommand
 import com.example.data.SystemTelemetry
@@ -52,6 +55,9 @@ data class LauncherUiState(
     val selectedAppForSheet: AppItem? = null,
     val launchBurst: LaunchBurstEvent? = null,
     val showBootHud: Boolean = true,
+    val islandMedia: IslandMediaState = IslandMediaState(),
+    val islandTimer: IslandTimerState = IslandTimerState(),
+    val isIslandExpanded: Boolean = false,
 ) {
     val dockedApps: List<AppItem>
         get() {
@@ -112,6 +118,7 @@ class LauncherViewModel(application: Application) : AndroidViewModel(application
 
     private val prefsRepo = LauncherPreferencesRepository(application)
     val telemetryRepo = DeviceTelemetryRepository(application)
+    private val mediaHelper = MediaPlaybackHelper(application)
     private val tiltMonitor = TiltSensorMonitor(application)
 
     private val _uiState = MutableStateFlow(LauncherUiState())
@@ -164,17 +171,46 @@ class LauncherViewModel(application: Application) : AndroidViewModel(application
         // Load installed apps & status
         refreshAppsAndStatus()
 
-        // Lightweight clock & telemetry loop — waits for Boot HUD / initial frame before ticking
+        // Lightweight clock, media & telemetry loop — waits for Boot HUD / initial frame before ticking
         viewModelScope.launch {
             delay(450L)
             while (true) {
                 if (isAppVisible && !_uiState.value.showBootHud) {
+                    val mediaSnap = mediaHelper.readState()
                     val tab = _uiState.value.activeTab
-                    if (tab == LauncherTab.DESKTOP || tab == LauncherTab.STATS) {
+                    if (tab == LauncherTab.DESKTOP || tab == LauncherTab.STATS || _uiState.value.isIslandExpanded) {
+                        _uiState.update { it.copy(islandMedia = mediaSnap) }
                         sampleTelemetryAndClock()
+                    } else {
+                        _uiState.update {
+                            it.copy(
+                                nowMillis = System.currentTimeMillis(),
+                                islandMedia = mediaSnap,
+                            )
+                        }
                     }
                 }
-                delay(2000L)
+                delay(1800L)
+            }
+        }
+
+        // Smooth 1s countdown loop only active while the Dynamic Island timer is running
+        viewModelScope.launch {
+            while (true) {
+                delay(1000L)
+                val timer = _uiState.value.islandTimer
+                if (timer.isRunning) {
+                    _uiState.update { state ->
+                        val t = state.islandTimer
+                        if (!t.isRunning) {
+                            state
+                        } else if (t.remainingSeconds <= 1) {
+                            state.copy(islandTimer = t.copy(remainingSeconds = 0, isRunning = false))
+                        } else {
+                            state.copy(islandTimer = t.copy(remainingSeconds = t.remainingSeconds - 1))
+                        }
+                    }
+                }
             }
         }
 
@@ -322,7 +358,7 @@ class LauncherViewModel(application: Application) : AndroidViewModel(application
     }
 
     fun openSpotlight() {
-        _uiState.update { it.copy(isSpotlightOpen = true, spotlightQuery = "") }
+        _uiState.update { it.copy(isSpotlightOpen = true, spotlightQuery = "", isIslandExpanded = false) }
     }
 
     fun closeSpotlight() {
@@ -430,6 +466,83 @@ class LauncherViewModel(application: Application) : AndroidViewModel(application
 
     fun setBootHudEnabled(enabled: Boolean) {
         viewModelScope.launch { prefsRepo.setBootHudEnabled(enabled) }
+    }
+
+    fun setDynamicIslandEnabled(enabled: Boolean) {
+        viewModelScope.launch { prefsRepo.setDynamicIslandEnabled(enabled) }
+        if (!enabled) _uiState.update { it.copy(isIslandExpanded = false) }
+    }
+
+    fun toggleIslandExpanded() {
+        val next = !_uiState.value.isIslandExpanded
+        _uiState.update {
+            it.copy(
+                isIslandExpanded = next,
+                islandMedia = mediaHelper.readState(),
+            )
+        }
+    }
+
+    fun collapseIsland() {
+        _uiState.update { it.copy(isIslandExpanded = false) }
+    }
+
+    fun mediaPlayPause() {
+        mediaHelper.sendPlayPause()
+        viewModelScope.launch {
+            delay(220L)
+            _uiState.update { it.copy(islandMedia = mediaHelper.readState()) }
+        }
+    }
+
+    fun mediaNext() {
+        mediaHelper.sendNext()
+        viewModelScope.launch {
+            delay(220L)
+            _uiState.update { it.copy(islandMedia = mediaHelper.readState()) }
+        }
+    }
+
+    fun mediaPrevious() {
+        mediaHelper.sendPrevious()
+        viewModelScope.launch {
+            delay(220L)
+            _uiState.update { it.copy(islandMedia = mediaHelper.readState()) }
+        }
+    }
+
+    fun setMediaVolume(percent: Int) {
+        mediaHelper.setVolumePercent(percent)
+        _uiState.update {
+            it.copy(islandMedia = it.islandMedia.copy(volumePercent = percent.coerceIn(0, 100), isMuted = percent <= 0))
+        }
+    }
+
+    fun openMusicApp() {
+        collapseIsland()
+        mediaHelper.openMusicAppFallback()
+    }
+
+    fun toggleIslandTimer() {
+        _uiState.update { state ->
+            val t = state.islandTimer
+            val resetIfDone = if (t.remainingSeconds == 0) t.totalSeconds else t.remainingSeconds
+            state.copy(islandTimer = t.copy(remainingSeconds = resetIfDone, isRunning = !t.isRunning))
+        }
+    }
+
+    fun resetIslandTimer() {
+        _uiState.update { state ->
+            val t = state.islandTimer
+            state.copy(islandTimer = t.copy(remainingSeconds = t.totalSeconds, isRunning = false))
+        }
+    }
+
+    fun setIslandTimerPreset(minutes: Int) {
+        val secs = (minutes.coerceIn(1, 120)) * 60
+        _uiState.update { state ->
+            state.copy(islandTimer = IslandTimerState(totalSeconds = secs, remainingSeconds = secs, isRunning = false))
+        }
     }
 
     fun dismissBootHud() {

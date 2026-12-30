@@ -12,9 +12,11 @@ import androidx.activity.viewModels
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.BoxWithConstraints
 import androidx.compose.foundation.layout.WindowInsets
+import androidx.compose.foundation.layout.displayCutout
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.statusBars
+import androidx.compose.foundation.layout.union
 import androidx.compose.foundation.layout.windowInsetsPadding
 import androidx.compose.foundation.pager.HorizontalPager
 import androidx.compose.foundation.pager.rememberPagerState
@@ -33,6 +35,7 @@ import com.example.data.LauncherTab
 import com.example.ui.LauncherViewModel
 import com.example.ui.components.AppActionSheet
 import com.example.ui.components.BootHudOverlay
+import com.example.ui.components.DynamicIslandOverlay
 import com.example.ui.components.FloatingDockBar
 import com.example.ui.components.LaunchBurstOverlay
 import com.example.ui.components.SpatialBackground
@@ -122,14 +125,16 @@ private fun NovaDeskApp(viewModel: LauncherViewModel) {
     }
 
     // Return smoothly to Desktop on Back from secondary pages when running as launcher/app
-    BackHandler(enabled = !state.isSpotlightOpen && state.selectedAppForSheet == null && pagerState.currentPage != 0) {
+    BackHandler(enabled = !state.isSpotlightOpen && !state.isIslandExpanded && state.selectedAppForSheet == null && pagerState.currentPage != 0) {
         scope.launch { pagerState.animateScrollToPage(0) }
     }
 
     MyApplicationTheme(isAero = state.preferences.wallpaper.isAero) {
         BoxWithConstraints(modifier = Modifier.fillMaxSize()) {
-            val isCompact = maxWidth < 620.dp
+            val isLandscape = maxWidth > maxHeight
+            val isCompact = maxWidth < 600.dp
             val wallpaper = state.preferences.wallpaper
+            val safeTopInsets = WindowInsets.statusBars.union(WindowInsets.displayCutout)
 
         // Continuous animated cosmic wallpaper + batched particles (pauses during active swipes for silky FPS)
         SpatialBackground(
@@ -146,7 +151,8 @@ private fun NovaDeskApp(viewModel: LauncherViewModel) {
             state = pagerState,
             modifier = Modifier
                 .fillMaxSize()
-                .windowInsetsPadding(WindowInsets.statusBars),
+                .windowInsetsPadding(safeTopInsets)
+                .padding(top = if (state.preferences.dynamicIslandEnabled) 56.dp else 0.dp),
             beyondViewportPageCount = 0,
         ) { page ->
             val pageOffset = ((pagerState.currentPage - page) + pagerState.currentPageOffsetFraction)
@@ -195,6 +201,7 @@ private fun NovaDeskApp(viewModel: LauncherViewModel) {
                         onToggleParticles = viewModel::setShowParticles,
                         onToggleTilt = viewModel::setTiltParallax,
                         onToggleBootHud = viewModel::setBootHudEnabled,
+                        onToggleDynamicIsland = viewModel::setDynamicIslandEnabled,
                         onReplayBootHud = viewModel::replayBootHud,
                         onSetGridOffset = viewModel::setGridColumnsOffset,
                     )
@@ -237,6 +244,30 @@ private fun NovaDeskApp(viewModel: LauncherViewModel) {
             onToggleDock = viewModel::toggleDock,
             onToggleFavorite = viewModel::toggleFavorite,
             onOpenInfo = viewModel::openAppInfo,
+        )
+
+        // Always-on-top adaptive Dynamic Island (Portrait & Landscape, Media + Timer + Telemetry)
+        DynamicIslandOverlay(
+            visible = state.preferences.dynamicIslandEnabled && !state.showBootHud,
+            expanded = state.isIslandExpanded,
+            isLandscape = isLandscape,
+            nowMillis = state.nowMillis,
+            is24Hour = state.preferences.is24HourClock,
+            telemetry = state.telemetry,
+            media = state.islandMedia,
+            timer = state.islandTimer,
+            accentColor = wallpaper.primaryGlow,
+            onToggleExpanded = viewModel::toggleIslandExpanded,
+            onCollapse = viewModel::collapseIsland,
+            onMediaPlayPause = viewModel::mediaPlayPause,
+            onMediaNext = viewModel::mediaNext,
+            onMediaPrevious = viewModel::mediaPrevious,
+            onVolumeChange = viewModel::setMediaVolume,
+            onOpenMusicApp = viewModel::openMusicApp,
+            onToggleTimer = viewModel::toggleIslandTimer,
+            onResetTimer = viewModel::resetIslandTimer,
+            onSelectTimerPreset = viewModel::setIslandTimerPreset,
+            modifier = Modifier.align(Alignment.TopCenter),
         )
 
         // Full-screen kinetic warp ring animation when launching any app

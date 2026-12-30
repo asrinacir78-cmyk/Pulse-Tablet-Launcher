@@ -247,6 +247,7 @@ data class LauncherPreferences(
     val showParticles: Boolean = true,
     val enableTiltParallax: Boolean = true,
     val bootHudEnabled: Boolean = true,
+    val dynamicIslandEnabled: Boolean = true,
     val gridColumnsOffset: Int = 0, // -1 compact, 0 balanced, +1 spacious
     val dockedPackages: List<String> = emptyList(),
     val favoritePackages: Set<String> = emptySet(),
