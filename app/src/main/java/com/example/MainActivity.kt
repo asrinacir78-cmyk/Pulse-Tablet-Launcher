@@ -1,7 +1,11 @@
 package com.example
 
+import android.Manifest
 import android.content.Intent
+import android.content.pm.PackageManager
+import android.os.Build
 import android.os.Bundle
+import androidx.core.content.ContextCompat
 import androidx.activity.ComponentActivity
 import androidx.activity.compose.BackHandler
 import androidx.activity.compose.rememberLauncherForActivityResult
@@ -102,6 +106,27 @@ private fun NovaDeskApp(viewModel: LauncherViewModel) {
         viewModel.refreshStatusOnResume()
     }
 
+    val notifPermLauncher = rememberLauncherForActivityResult(
+        contract = ActivityResultContracts.RequestPermission(),
+    ) {
+        viewModel.toggleSystemOverlayService()
+    }
+
+    val context = androidx.compose.ui.platform.LocalContext.current
+    val toggleSystemOverlayWithPermission = {
+        if (!state.islandSnapshot.isOverlayServiceRunning && Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
+            val granted = ContextCompat.checkSelfPermission(context, Manifest.permission.POST_NOTIFICATIONS) == PackageManager.PERMISSION_GRANTED
+            if (!granted) {
+                notifPermLauncher.launch(Manifest.permission.POST_NOTIFICATIONS)
+            } else {
+                viewModel.toggleSystemOverlayService()
+            }
+        } else {
+            viewModel.toggleSystemOverlayService()
+        }
+        Unit
+    }
+
     val requestDefaultLauncher = {
         try {
             val intent = viewModel.telemetryRepo.getRequestDefaultLauncherIntent()
@@ -152,7 +177,7 @@ private fun NovaDeskApp(viewModel: LauncherViewModel) {
             modifier = Modifier
                 .fillMaxSize()
                 .windowInsetsPadding(safeTopInsets)
-                .padding(top = if (state.preferences.dynamicIslandEnabled) 56.dp else 0.dp),
+                .padding(top = if (state.preferences.dynamicIslandEnabled || state.islandSnapshot.isOverlayServiceRunning) 54.dp else 0.dp),
             beyondViewportPageCount = 0,
         ) { page ->
             val pageOffset = ((pagerState.currentPage - page) + pagerState.currentPageOffsetFraction)
@@ -202,6 +227,9 @@ private fun NovaDeskApp(viewModel: LauncherViewModel) {
                         onToggleTilt = viewModel::setTiltParallax,
                         onToggleBootHud = viewModel::setBootHudEnabled,
                         onToggleDynamicIsland = viewModel::setDynamicIslandEnabled,
+                        onToggleSystemOverlay = toggleSystemOverlayWithPermission,
+                        onOpenNotificationAccess = viewModel::openNotificationAccessSettings,
+                        onOpenOverlayPermission = viewModel::openOverlayPermissionSettings,
                         onReplayBootHud = viewModel::replayBootHud,
                         onSetGridOffset = viewModel::setGridColumnsOffset,
                     )
@@ -246,27 +274,37 @@ private fun NovaDeskApp(viewModel: LauncherViewModel) {
             onOpenInfo = viewModel::openAppInfo,
         )
 
-        // Always-on-top adaptive Dynamic Island (Portrait & Landscape, Media + Timer + Telemetry)
+        // Always-on-top adaptive iPhone Dynamic Island (auto-hides in-app duplicate when system-wide overlay is active)
         DynamicIslandOverlay(
-            visible = state.preferences.dynamicIslandEnabled && !state.showBootHud,
+            visible = state.preferences.dynamicIslandEnabled && !state.islandSnapshot.isOverlayServiceRunning && !state.showBootHud,
             expanded = state.isIslandExpanded,
             isLandscape = isLandscape,
             nowMillis = state.nowMillis,
             is24Hour = state.preferences.is24HourClock,
-            telemetry = state.telemetry,
-            media = state.islandMedia,
-            timer = state.islandTimer,
+            snapshot = state.islandSnapshot,
             accentColor = wallpaper.primaryGlow,
             onToggleExpanded = viewModel::toggleIslandExpanded,
             onCollapse = viewModel::collapseIsland,
             onMediaPlayPause = viewModel::mediaPlayPause,
             onMediaNext = viewModel::mediaNext,
             onMediaPrevious = viewModel::mediaPrevious,
+            onMediaSeek = viewModel::mediaSeek,
             onVolumeChange = viewModel::setMediaVolume,
             onOpenMusicApp = viewModel::openMusicApp,
             onToggleTimer = viewModel::toggleIslandTimer,
             onResetTimer = viewModel::resetIslandTimer,
             onSelectTimerPreset = viewModel::setIslandTimerPreset,
+            onToggleStopwatch = viewModel::toggleStopwatch,
+            onLapStopwatch = viewModel::lapStopwatch,
+            onResetStopwatch = viewModel::resetStopwatch,
+            onOpenNotification = viewModel::openIslandNotification,
+            onDismissNotification = viewModel::dismissIslandNotification,
+            onClearNotifications = viewModel::clearIslandNotifications,
+            onToggleTorch = viewModel::toggleIslandTorch,
+            onCycleRinger = viewModel::cycleIslandRinger,
+            onOpenCamera = viewModel::openIslandCamera,
+            onOpenNotificationAccess = viewModel::openNotificationAccessSettings,
+            onToggleSystemOverlay = toggleSystemOverlayWithPermission,
             modifier = Modifier.align(Alignment.TopCenter),
         )
 

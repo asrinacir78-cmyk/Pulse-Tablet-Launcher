@@ -75,6 +75,9 @@ fun StudioScreen(
     onToggleTilt: (Boolean) -> Unit,
     onToggleBootHud: (Boolean) -> Unit,
     onToggleDynamicIsland: (Boolean) -> Unit,
+    onToggleSystemOverlay: () -> Unit,
+    onOpenNotificationAccess: () -> Unit,
+    onOpenOverlayPermission: () -> Unit,
     onReplayBootHud: () -> Unit,
     onSetGridOffset: (Int) -> Unit,
     modifier: Modifier = Modifier,
@@ -488,13 +491,64 @@ fun StudioScreen(
                             verticalArrangement = Arrangement.spacedBy(6.dp),
                         ) {
                             ToggleRow(
-                                title = "Dynamic Island (Her Zaman Üstte)",
-                                subtitle = "Müzik kontrolleri, şarj, ağ, CPU/RAM ve zamanlayıcı kapsülünü üstte göster",
+                                title = "Dynamic Island (Uygulama İçi)",
+                                subtitle = "Müzik, bildirim, arama, zamanlayıcı, kronometre ve hızlı araçlar (istatistik yok)",
                                 checked = prefs.dynamicIslandEnabled,
                                 accent = accent,
                                 testTag = "toggle_dynamic_island",
                                 onCheckedChange = onToggleDynamicIsland,
                             )
+                            ToggleRow(
+                                title = "Tüm Uygulamalarda Göster",
+                                subtitle = "Dynamic Island'ı oyunlar ve diğer uygulamalar üzerinde yüzen kapsül olarak aç",
+                                checked = state.islandSnapshot.isOverlayServiceRunning,
+                                accent = AuroraEmerald,
+                                testTag = "toggle_system_overlay",
+                                onCheckedChange = { onToggleSystemOverlay() },
+                            )
+                            Row(
+                                modifier = Modifier
+                                    .fillMaxWidth()
+                                    .padding(vertical = 4.dp),
+                                horizontalArrangement = Arrangement.spacedBy(8.dp),
+                            ) {
+                                OutlinedButton(
+                                    onClick = onOpenNotificationAccess,
+                                    shape = RoundedCornerShape(14.dp),
+                                    colors = ButtonDefaults.outlinedButtonColors(
+                                        containerColor = tokens.outlinedBtnBg,
+                                        contentColor = if (state.islandSnapshot.hasNotificationAccess) AuroraEmerald else accent,
+                                    ),
+                                    modifier = Modifier
+                                        .weight(1f)
+                                        .height(48.dp)
+                                        .testTag("studio_notif_listener_button"),
+                                ) {
+                                    Text(
+                                        if (state.islandSnapshot.hasNotificationAccess) "Bildirim İzni ✓" else "Bildirim & Müzik İzni",
+                                        maxLines = 1,
+                                        overflow = TextOverflow.Ellipsis,
+                                    )
+                                }
+                                OutlinedButton(
+                                    onClick = onOpenOverlayPermission,
+                                    shape = RoundedCornerShape(14.dp),
+                                    colors = ButtonDefaults.outlinedButtonColors(
+                                        containerColor = tokens.outlinedBtnBg,
+                                        contentColor = if (state.islandSnapshot.hasOverlayPermission) AuroraEmerald else accent,
+                                    ),
+                                    modifier = Modifier
+                                        .weight(1f)
+                                        .height(48.dp)
+                                        .testTag("studio_overlay_perm_button"),
+                                ) {
+                                    Text(
+                                        if (state.islandSnapshot.hasOverlayPermission) "Üst Katman İzni ✓" else "Üst Katman İzni",
+                                        maxLines = 1,
+                                        overflow = TextOverflow.Ellipsis,
+                                    )
+                                }
+                            }
                             ToggleRow(
                                 title = "24 Saat Formatı",
                                 subtitle = "Saat widget'ında 24 saatlik görünümü kullan",

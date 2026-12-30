@@ -45,4 +45,9 @@
     <string name="hardware_specs_title">Cihaz ve Ekran Mimarisi</string>
     <string name="network_traffic_title">Gerçek Zamanlı Ağ Trafiği</string>
     <string name="memory_pressure_title">Bellek &amp; Çekirdek Akışı</string>
+    <string name="island_listener_label">NovaDesk Dynamic Island</string>
+    <string name="island_channel_name">Dynamic Island Katmanı</string>
+    <string name="island_service_title">Dynamic Island Aktif</string>
+    <string name="island_service_text">Müzik, bildirim ve canlı etkinlikler tüm uygulamalarda gösteriliyor.</string>
+    <string name="island_service_stop">Kapat</string>
 </resources>
